@@ -28,7 +28,7 @@ function clean(d){d=d&&typeof d==='object'?d:{};
   return{sessions,games,days,rutina,opts,teams,teamSel,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
 const txt=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n):'';
 const idOk=v=>typeof v==='string'&&/^[a-z0-9]{1,12}$/.test(v);
-const cleanPlayers=a=>(Array.isArray(a)?a:[]).slice(0,20).map(p=>({id:p&&typeof p.id==='string'&&/^[a-z0-9]{1,12}$/.test(p.id)?p.id:null,name:txt(p&&p.name,24),num:String((p&&p.num)??'').replace(/\D/g,'').slice(0,3)})).filter(p=>p.id&&p.name);
+const cleanPlayers=a=>(Array.isArray(a)?a:[]).slice(0,40).map(p=>({id:p&&typeof p.id==='string'&&/^[a-z0-9]{1,12}$/.test(p.id)?p.id:null,name:txt(p&&p.name,24),num:String((p&&p.num)??'').replace(/\D/g,'').slice(0,3),cat:txt(p&&p.cat,20),...(p&&p.off?{off:true}:{})})).filter(p=>p.id&&p.name);
 function cleanMatch(m){if(!m||typeof m!=='object')return null;const players=cleanPlayers(m.players);
   const ev=(Array.isArray(m.ev)?m.ev:[]).slice(0,1500).map(e=>({q:int(e&&e.q,1,5)||1,s:e&&e.s==='b'?'b':'a',p:e&&e.s!=='b'&&players.some(x=>x.id===e.p)?e.p:'',v:int(e&&e.v,1,3),t:Number(e&&e.t)||0})).filter(e=>e.v&&(e.s==='b'||e.p));
   return{id:String(Number(m.id)||Date.now()),tid:idOk(m.tid)?m.tid:'',start:Number(m.start)||Date.now(),ended:Number(m.ended)||0,team:txt(m.team,30)||'Mi equipo',rival:txt(m.rival,30)||'Rival',q:int(m.q,1,5)||1,players,ev}}
@@ -205,6 +205,18 @@ const QL=['1.º cuarto','2.º cuarto','3.º cuarto','4.º cuarto','Prórroga'],Q
 const VN={1:'tiro libre',2:'doble',3:'triple'};
 let MV={done:null,last:0};
 const uid=()=>Math.random().toString(36).slice(2,10);
+const catSort=(a,b)=>a===b?0:!a?1:!b?-1:a.localeCompare(b,'es',{numeric:true,sensitivity:'base'});
+function byCat(ps){const m=new Map();for(const p of [...ps].sort((x,y)=>catSort(x.cat,y.cat))){const k=p.cat||'';if(!m.has(k))m.set(k,[]);m.get(k).push(p)}return[...m]}
+const catHdr=(groups,c,extra)=>groups.length>1||c?`<div class="cath"><span>${esc(c||'Sin categoría')}</span>${extra||''}</div>`:'';
+function fitNames(){document.querySelectorAll('#match .nm').forEach(el=>{let f=17;el.style.fontSize='';while(el.scrollWidth>el.clientWidth+1&&f>13){f--;el.style.fontSize=f+'px'}})}
+function form(title,fields,onSave,extra,onExtra){SH=null;const cats=[...new Set(curTeam().players.map(p=>p.cat).filter(Boolean))].sort(catSort);
+  $('panel').innerHTML=`<h2>${title}</h2>${fields.map(f=>`<label class="lab" for="f-${f.k}">${f.l}</label><input class="in" id="f-${f.k}" maxlength="${f.max}" value="${esc(f.v||'')}" ${f.num?'inputmode="numeric"':''} ${f.list?'list="catlist"':''} placeholder="${esc(f.ph||'')}" autocomplete="off">`).join('')}
+  <datalist id="catlist">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="btns"><button class="pri" data-fsave>Guardar</button><button data-fno style="flex:1">Cancelar</button></div>${extra?`<div class="btns"><button class="ghost" data-fextra style="flex:1">${extra}</button></div>`:''}`;
+  $('sheet').classList.add('on');const P=$('panel');
+  P.querySelector('[data-fsave]').onclick=()=>{const v={};for(const f of fields)v[f.k]=$('f-'+f.k).value;$('sheet').classList.remove('on');onSave(v)};
+  P.querySelector('[data-fno]').onclick=()=>$('sheet').classList.remove('on');
+  if(extra)P.querySelector('[data-fextra]').onclick=()=>{$('sheet').classList.remove('on');onExtra()}}
 function curTeam(){let T=S.teams.find(t=>t.id===S.teamSel);if(!T){if(!S.teams.length)S.teams.push({id:uid(),name:'',players:[]});T=S.teams[0];S.teamSel=T.id}return T}
 const mscore=(m,n=m.ev.length)=>{let a=0,b=0;for(let i=0;i<n;i++){const e=m.ev[i];e.s==='a'?a+=e.v:b+=e.v}return{a,b}};
 const pstat=m=>{const r={};for(const p of m.players)r[p.id]={1:0,2:0,3:0,pts:0};for(const e of m.ev)if(e.s==='a'&&r[e.p]){r[e.p][e.v]++;r[e.p].pts+=e.v}return r};
@@ -233,11 +245,11 @@ function renderMatch(){const M=S.match;let h='';
   if(M){const sc=mscore(M),st=pstat(M);
     h=`<div class="sb"><div class="sbg"><div class="tn">${esc(M.team)}</div><div></div><div class="tn">${esc(M.rival)}</div><div class="num">${sc.a}</div><div class="dash">–</div><div class="num">${sc.b}</div></div>
      <div class="seg">${QS.map((q,i)=>`<button data-q="${i+1}" class="${M.q===i+1?'on':''}" aria-pressed="${M.q===i+1}">${i<4?(i+1)+'.º':'Prór.'}</button>`).join('')}</div></div>
-     <div class="card" style="margin-top:0">${M.players.map(p=>{const s=st[p.id];return `<div class="prow"><span class="dorsal">${esc(pnum(p))}</span><span class="pn">${esc(p.name)}<small>${[s.pts+' pts',s[1]&&s[1]+(s[1]===1?' libre':' libres'),s[2]&&s[2]+(s[2]===1?' doble':' dobles'),s[3]&&s[3]+(s[3]===1?' triple':' triples')].filter(Boolean).join(' · ')}</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="${p.id}" aria-label="${esc(p.name)} más ${v}">+${v}</button>`).join('')}</div></div>`}).join('')}</div>
-     <div class="card rival"><div class="prow"><span class="dorsal" style="color:#55606b">R</span><span class="pn">${esc(M.rival)}<small>${sc.b} pts</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="" aria-label="Rival más ${v}">+${v}</button>`).join('')}</div></div></div>
+     <div class="card lvc" style="margin-top:0">${(()=>{const gr=byCat(M.players);return gr.map(([c,ps])=>catHdr(gr,c)+ps.map(p=>{const s=st[p.id];return `<div class="prow lv"><span class="dorsal">${esc(pnum(p))}</span><span class="pn"><span class="nm">${esc(p.name)}</span><small>${[s.pts+' pts',s[1]&&s[1]+(s[1]===1?' libre':' libres'),s[2]&&s[2]+(s[2]===1?' doble':' dobles'),s[3]&&s[3]+(s[3]===1?' triple':' triples')].filter(Boolean).join(' · ')}</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="${p.id}" aria-label="${esc(p.name)} más ${v}">+${v}</button>`).join('')}</div></div>`}).join('')).join('')})()}</div>
+     <div class="card rival lvc"><div class="prow lv"><span class="dorsal" style="color:#55606b">R</span><span class="pn"><span class="nm">${esc(M.rival)}</span><small>${sc.b} pts</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="" aria-label="Rival más ${v}">+${v}</button>`).join('')}</div></div></div>
      <div class="btns"><button data-undo ${M.ev.length?'':'disabled'}>Deshacer último</button><button class="pri" data-screen>Pantalla de puntos</button></div>
      <div class="card"><h2 style="font-size:24px">Canastas del partido</h2>${M.ev.length?feedHTML(M,12,true):'<p class="hint" style="margin:6px 0">Aquí van apareciendo las canastas.</p>'}</div>
-     <div class="btns"><button class="ghost" data-end style="flex:1">Terminar partido</button></div>`}
+     <div class="btns"><button class="ghost" data-names style="flex:1">Cambiar nombres</button><button class="ghost" data-end style="flex:1">Terminar partido</button></div>`}
   else if(MV.done&&S.matches.find(m=>m.id===MV.done)){const m=S.matches.find(m=>m.id===MV.done);
     h=summaryHTML(m,`<div class="btns"><button class="pri" data-new>Nuevo partido</button></div>`)}
   else{const T=curTeam();
@@ -245,29 +257,39 @@ function renderMatch(){const M=S.match;let h='';
      <div class="lab">¿Qué equipo juega?</div><div class="seg">${S.teams.map(t=>`<button data-team="${t.id}" class="${t.id===T.id?'on':''}" aria-pressed="${t.id===T.id}">${esc(t.name||'Sin nombre')}</button>`).join('')}<button data-newteam class="ghost">+ Nuevo equipo</button></div>
      <label class="lab" for="m-team">Nombre del equipo</label><input class="in" id="m-team" maxlength="30" value="${esc(T.name)}" placeholder="Por ejemplo: Sanlo" autocomplete="off">
      <label class="lab" for="m-rival">Rival</label><input class="in" id="m-rival" maxlength="30" placeholder="Nombre del rival" autocomplete="off" value="${esc(MV.rival||'')}">
-     <div class="lab">Jugadores (${T.players.length})</div>
-     ${T.players.map(p=>`<div class="prow"><span class="dorsal">${esc(pnum(p))}</span><span class="pn">${esc(p.name)}</span><button class="ghost" data-delp="${p.id}" aria-label="Quitar a ${esc(p.name)}">Quitar</button></div>`).join('')||'<p class="hint" style="margin:4px 0">Todavía no hay jugadores. Agrega uno abajo.</p>'}
-     <div class="addp"><input class="in" id="p-num" inputmode="numeric" maxlength="3" placeholder="N.º" aria-label="Número de camiseta" autocomplete="off"><input class="in" id="p-name" maxlength="24" placeholder="Nombre o apodo" aria-label="Nombre del jugador" autocomplete="off"><button id="p-add">Agregar</button></div>
+     <div class="lab">Jugadores (${T.players.length})${T.players.length?` · juegan hoy: ${T.players.filter(p=>!p.off).length}`:''}</div>
+     ${T.players.length?'<p class="hint" style="font-size:14px;margin:2px 0 4px">Marca quién juega hoy. Toca un nombre para cambiarlo o ponerle categoría.</p>':''}
+     ${(()=>{const gr=byCat(T.players);return gr.map(([c,ps])=>catHdr(gr,c,`<button class="ghost" data-catall="${esc(c)}">${ps.every(p=>!p.off)?'Ninguno':'Todos'}</button>`)+ps.map(p=>`<div class="prow st"><button class="conv ${p.off?'':'on'}" data-conv="${p.id}" aria-pressed="${!p.off}" aria-label="${esc(p.name)} juega hoy">${p.off?'':'✓'}</button><button class="pedit" data-editp="${p.id}"><span class="dorsal">${esc(pnum(p))}</span><span class="nm">${esc(p.name)}</span></button></div>`).join('')).join('')})()||'<p class="hint" style="margin:4px 0">Todavía no hay jugadores. Agrega uno abajo.</p>'}
+     <div class="lab" style="margin-top:14px">Agregar jugador</div>
+     <div class="addp"><input class="in" id="p-num" inputmode="numeric" maxlength="3" placeholder="N.º" aria-label="Número de camiseta" autocomplete="off"><input class="in" id="p-name" maxlength="24" placeholder="Nombre o apodo" aria-label="Nombre del jugador" autocomplete="off"></div>
+     <div class="addp2"><input class="in" id="p-cat" maxlength="20" placeholder="Categoría (opcional)" aria-label="Categoría" list="catlist0" autocomplete="off" value="${esc(MV.lastCat||'')}"><datalist id="catlist0">${[...new Set(T.players.map(p=>p.cat).filter(Boolean))].sort(catSort).map(c=>`<option value="${esc(c)}">`).join('')}</datalist><button id="p-add">Agregar</button></div>
      <p class="hint" style="font-size:14px">Basta con el nombre o el apodo. Todo queda guardado solo en este teléfono.</p>
-     <div class="btns"><button class="pri" data-mstart ${T.players.length?'':'disabled'}>Empezar partido</button></div>
+     <div class="btns"><button class="pri" data-mstart ${T.players.some(p=>!p.off)?'':'disabled'}>Empezar partido</button></div>
      ${S.teams.length>1?`<div class="btns"><button class="ghost" data-delteam style="flex:1">Borrar el equipo ${esc(T.name||'Sin nombre')}</button></div>`:''}</div>
      ${S.matches.length?`<p class="hint">Los partidos terminados están en Historial.</p>`:''}`}
-  $('match').innerHTML=h;
+  $('match').innerHTML=h;fitNames();
   if(SCR)drawScreen()}
 function addPlayer(){const n=$('p-name'),u=$('p-num');const name=txt(n.value,24);if(!name){n.focus();return}
-  if(curTeam().players.length>=20){toast('Máximo 20 jugadores');return}
-  curTeam().players.push({id:uid(),name,num:u.value.replace(/\D/g,'').slice(0,3)});saveTeamName();store();renderMatch();$('p-name').focus()}
+  if(curTeam().players.length>=40){toast('Máximo 40 jugadores');return}
+  const cat=txt($('p-cat').value,20);MV.lastCat=cat;
+  curTeam().players.push({id:uid(),name,num:u.value.replace(/\D/g,'').slice(0,3),cat});saveTeamName();store();renderMatch();$('p-name').focus()}
 function saveTeamName(){const t=$('m-team');if(t)curTeam().name=txt(t.value,30);const r=$('m-rival');if(r)MV.rival=txt(r.value,30)}
 $('match').addEventListener('change',e=>{if(e.target.id==='m-team'||e.target.id==='m-rival'){saveTeamName();store()}});
-$('match').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='p-name'||e.target.id==='p-num')){e.preventDefault();addPlayer()}});
+$('match').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='p-name'||e.target.id==='p-num'||e.target.id==='p-cat')){e.preventDefault();addPlayer()}});
 $('match').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const M=S.match;
   if(b.id==='p-add')addPlayer();
   else if(b.dataset.team){saveTeamName();S.teamSel=b.dataset.team;store();renderMatch()}
   else if(b.hasAttribute('data-newteam')){saveTeamName();if(S.teams.length>=10){toast('Máximo 10 equipos');return}const t={id:uid(),name:'',players:[]};S.teams.push(t);S.teamSel=t.id;store();renderMatch();$('m-team').focus()}
   else if(b.hasAttribute('data-delteam')){const T=curTeam();ask('¿Borrar este equipo?',`Se borra ${esc(T.name||'el equipo')} y su lista de jugadores. Los partidos ya jugados quedan en el historial.`,'Borrar equipo',()=>{S.teams=S.teams.filter(t=>t.id!==T.id);S.teamSel=S.teams[0]?S.teams[0].id:'';store();renderMatch()})}
-  else if(b.dataset.delp){saveTeamName();{const T=curTeam();T.players=T.players.filter(p=>p.id!==b.dataset.delp)}store();renderMatch()}
-  else if(b.hasAttribute('data-mstart')){saveTeamName();const T=curTeam();if(!T.players.length)return;
-    S.match={id:String(Date.now()),tid:T.id,start:Date.now(),ended:0,team:T.name||'Mi equipo',rival:MV.rival||'Rival',q:1,players:T.players.map(p=>({...p})),ev:[]};
+  else if(b.dataset.conv){const p=curTeam().players.find(p=>p.id===b.dataset.conv);if(p){if(p.off)delete p.off;else p.off=true;saveTeamName();store();renderMatch()}}
+  else if(b.dataset.catall!==undefined){const ps=curTeam().players.filter(p=>(p.cat||'')===b.dataset.catall);const all=ps.every(p=>!p.off);for(const p of ps){if(all)p.off=true;else delete p.off}saveTeamName();store();renderMatch()}
+  else if(b.dataset.editp){saveTeamName();const T=curTeam(),p=T.players.find(p=>p.id===b.dataset.editp);if(!p)return;
+    form('Editar jugador',[{k:'name',l:'Nombre o apodo',v:p.name,max:24},{k:'num',l:'Número de camiseta',v:p.num,max:3,num:true},{k:'cat',l:'Categoría',v:p.cat,max:20,list:true,ph:'Por ejemplo: Sub-13'}],
+      v=>{const n=txt(v.name,24);if(n)p.name=n;p.num=v.num.replace(/\D/g,'').slice(0,3);p.cat=txt(v.cat,20);store();renderMatch()},'Quitar a este jugador',
+      ()=>{T.players=T.players.filter(x=>x.id!==p.id);store();renderMatch();toast('Jugador quitado')})}
+  else if(b.hasAttribute('data-names')&&M){form('Cambiar nombres',[{k:'team',l:'Tu equipo',v:M.team,max:30},{k:'rival',l:'Rival',v:M.rival,max:30}],v=>{M.team=txt(v.team,30)||M.team;M.rival=txt(v.rival,30)||M.rival;const t=S.teams.find(t=>t.id===M.tid);if(t)t.name=M.team;store();renderMatch()})}
+  else if(b.hasAttribute('data-mstart')){saveTeamName();const T=curTeam();const on=T.players.filter(p=>!p.off);if(!on.length){toast('Marca al menos un jugador');return}
+    S.match={id:String(Date.now()),tid:T.id,start:Date.now(),ended:0,team:T.name||'Mi equipo',rival:MV.rival||'Rival',q:1,players:on.map(({off,...p})=>p),ev:[]};
     MV.rival='';store();unlock();renderMatch();window.scrollTo(0,0)}
   else if(b.dataset.q&&M){M.q=Number(b.dataset.q);store();renderMatch()}
   else if(b.dataset.pt&&M){const v=Number(b.dataset.pt),pid=b.dataset.pid;M.ev.push({q:M.q,s:pid?'a':'b',p:pid,v,t:Date.now()});MV.last=M.ev.length;store();renderMatch();
