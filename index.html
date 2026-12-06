@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tiro 15</title>
-<meta name="theme-color" content="#c8401a">
+<meta name="theme-color" content="#0e151d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tiro 15">
@@ -16,16 +16,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: un cuaderno de entrenamiento de un chico, claro y alegre, sin adornos.
-   IDEA: la hoja de papel con la media cancha, ahora con piso de madera.
-   PICTURE: la cancha con los 15 puntos es la pantalla principal.
-   COLOUR and TYPE: madera clara, pintura rojo-naranja, tinta casi negra; Barlow Condensed para números.
-   LAYOUT: una columna, cancha arriba, resultados abajo, pestañas grandes al pie. */
-:root{color-scheme:light dark;
---bg:light-dark(#f7f1e8,#16110e);--card:light-dark(#fff,#221a15);--ink:light-dark(#1d1a17,#f3ece4);--mute:light-dark(#6b6159,#b3a698);
---wood:light-dark(#e8c28d,#5a3f28);--wood2:light-dark(#ddb17a,#4e3622);--paint:light-dark(#c8401a,#b83a17);--line:light-dark(#fffaf2,#f1e5d6);
---acc:#c8401a;--ok:#2f9e5b;--mid:#e59a1f;--low:#d64545;--rule:light-dark(#e6dccf,#3a2e26);--empty:light-dark(#fffaf2,#2c221c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: app deportiva de noche, enérgica y clara para un chico y sus padres.
+   IDEA: el tablero de un estadio: fondo azul marino, luces naranjas, como el logo.
+   PICTURE: la cancha oscura con anillos de color por posición (mapa de calor).
+   COLOUR and TYPE: azul marino, naranja brillante, verde/ámbar/rojo para resultados; Barlow Condensed.
+   LAYOUT: inicio con logo y tarjetas grandes, una columna, pestañas al pie. */
+:root{color-scheme:dark;
+--bg:#131c25;--card:#1b2633;--ink:#f2f5f8;--mute:#93a3b4;
+--wood:#121b25;--wood2:#1a2633;--paint:#ff7a1a;--line:#4a5b6d;
+--acc:#ff7a1a;--ok:#2fd27a;--mid:#ffa726;--low:#ff4d4d;--rule:#273443;--empty:#1d2a37;--glow:0 0 0 1px rgb(255 122 26/.10),0 8px 24px rgb(0 0 0/.35)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
@@ -169,12 +168,47 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:5
 .gate input{width:100%;min-height:56px;border-radius:12px;border:0;font:600 22px/1 Barlow,sans-serif;text-align:center;letter-spacing:2px;text-transform:uppercase;padding:0 12px;color:#1d1a17;background:#fff}
 .gate button{width:100%;margin-top:12px;background:var(--acc);color:#fff;min-height:56px;font-size:19px}
 .gate .err{min-height:24px;margin-top:10px;font-weight:600;color:#fff3c4}
+
+/* ---- Estética oscura ---- */
+header{background:linear-gradient(180deg,#0b1118,#0e151d);border-bottom:1px solid #1f2b38}
+header h1 b{color:var(--acc)}
+.card,.hist li{border:1px solid #243140;box-shadow:var(--glow)}
+.court{background:var(--wood);border:1px solid #243140;box-shadow:var(--glow);border-radius:18px}
+button{background:#243142;color:var(--ink)}
+button.pri{background:linear-gradient(180deg,#ff8a2e,#f26511);box-shadow:0 6px 18px rgb(255 122 26/.35);color:#fff}
+button.ghost{border-color:#2f3e50;background:transparent}
+nav{background:#0b1118;border-top:1px solid #1f2b38}
+nav button{background:transparent}
+.grid button{background:#101922;border-color:#2a3848;color:var(--ink)}
+.tabs{background:#101922}.tabs button.on{background:#243142}
+.seg button{background:#101922;border-color:#2a3848;color:var(--ink)}
+input.in,textarea{background:#101922;border-color:#2a3848}
+.toast{background:#f2f5f8;color:#0e151d}
+.board,.sb,.big-sb{background:#0a1016;border:1px solid rgb(255 122 26/.25);box-shadow:0 0 24px rgb(255 122 26/.12)}
+.pb button[data-pt="1"]{background:#3f6a99}.pb button[data-pt="2"]{background:#ff7a1a}.pb button[data-pt="3"]{background:#ffc83d;color:#1a1408}
+.rival .pb button{background:#4b5866!important;color:#fff!important}
+.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:18px;color:#fff;background:radial-gradient(circle at 35% 30%,#2c3d50,#141e29);border:2px solid var(--acc);box-shadow:0 0 10px rgb(255 122 26/.35)}
+.av.rv{border-color:#6b7a8a;box-shadow:none}
+.prow.lv{grid-template-columns:42px minmax(0,1fr) auto}
+.pedit{grid-template-columns:44px minmax(0,1fr)}
+.cath{background:#101922;color:var(--acc)}
+.conv{background:#101922;border-color:#2f3e50}
+.feed .w .r{color:#9fb0c2}
+.home-logo{display:block;width:min(220px,60vw);height:auto;margin:4px auto 10px}
+.go{width:100%;min-height:64px;font-size:22px;font-family:"Barlow Condensed",sans-serif;font-weight:800;letter-spacing:.3px}
+.tile{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;background:var(--card);border:1px solid #243140;box-shadow:var(--glow);border-radius:16px;padding:14px 16px;margin-top:12px;min-height:84px}
+.tile .ic{width:52px;height:52px;border-radius:14px;background:#101922;display:flex;align-items:center;justify-content:center;color:var(--acc);border:1px solid #2a3848}
+.tile .ic svg{width:28px;height:28px}
+.tile b{display:block;font-size:19px}.tile small{display:block;color:var(--mute);font-weight:400;font-size:15px}
+.tile .val{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:30px;color:var(--acc);white-space:nowrap}
+.linkrow{display:flex;justify-content:flex-end;margin:-4px 0 8px}
 </style>
 </head>
 <body>
-<header><img src="icon-192.png" alt="" width="40" height="40" style="border-radius:10px;display:block"><h1>Tiro 15</h1><div class="sub" id="hdr">Entrenamiento</div></header>
+<header><img src="icon-192.png" alt="" width="40" height="40" style="border-radius:10px;display:block"><h1>Tiro <b>15</b></h1><div class="sub" id="hdr">Inicio</div></header>
 <main>
-  <section class="view on" id="v-train">
+  <section class="view on" id="v-home"><div id="home"></div></section>
+  <section class="view" id="v-train">
     <div class="court" id="c-train"></div>
     <p class="hint" id="hint">Toca una posición en la cancha para anotar cuántas entraron de 10.</p>
     <div class="card" id="sum-train"></div>
@@ -195,6 +229,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:5
   </section>
   <section class="view" id="v-stats">
     <h2 style="font-size:32px;margin:6px 4px 10px">Estadísticas</h2>
+    <div class="linkrow"><button class="ghost" data-go="hist">Ver historial</button></div>
     <div id="stats"></div>
     <div class="card" id="clr">
       <h2 style="font-size:24px">Borrar historial</h2>
@@ -213,10 +248,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:5
   </section>
 </main>
 <nav>
-  <button class="on" data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>Entrenar</button>
+  <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+  <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>Entrenar</button>
   <button data-v="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4M12 2v3"/></svg>Retos</button>
   <button data-v="match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M6 10v4M16 10h3v4h-3"/></svg>Partido</button>
-  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Historial</button>
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Datos</button>
 </nav>
 <div class="gate" id="gate" hidden><form id="gateF" autocomplete="off"><img src="logo.jpg" alt="Tiro 15" width="480" height="501"><p>Escribe tu código de acceso para entrar.</p>

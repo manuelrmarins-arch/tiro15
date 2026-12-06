@@ -50,28 +50,31 @@ const shotRes=shots=>{const r={};for(const[p,ok]of shots){r[p]=r[p]||{m:0,a:0};r
 /* ---------- Cancha ---------- */
 function court(res,mode,interactive,hl){
   let s=`<svg viewBox="-10 82 560 388" role="img" aria-label="Media cancha con 15 posiciones">
+  <defs><radialGradient id="hg"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient></defs>
   <rect x="-10" y="82" width="560" height="388" fill="var(--wood)"/>
-  ${Array.from({length:14},(_,i)=>`<line x1="${-10+i*40}" y1="82" x2="${-10+i*40}" y2="470" stroke="var(--wood2)" stroke-width="1.5" opacity=".5"/>`).join('')}
-  <g fill="none" stroke="var(--line)" stroke-width="4">
-   <rect x="188.5" y="257" width="163" height="193" fill="var(--paint)" fill-opacity=".85"/>
+  <g fill="none" stroke="var(--line)" stroke-width="3">
+   <rect x="188.5" y="257" width="163" height="193" fill="#ff7a1a" fill-opacity=".07"/>
    <circle cx="270" cy="257" r="60"/>
    <path d="M50 450V351A225 225 0 0 1 490 351V450"/>
-   <path d="M228 398A42 42 0 0 1 312 398"/>
+   <path d="M228 398A42 42 0 0 1 312 398" stroke-dasharray="6 6"/>
    <line x1="20" y1="450" x2="520" y2="450"/><line x1="20" y1="82" x2="20" y2="450"/><line x1="520" y1="82" x2="520" y2="450"/>
-   <line x1="240" y1="410" x2="300" y2="410" stroke-width="6"/>
+   <line x1="240" y1="410" x2="300" y2="410" stroke-width="5"/>
   </g>
-  <circle cx="270" cy="398" r="9" fill="none" stroke="var(--acc)" stroke-width="4"/>`;
+  <circle cx="270" cy="398" r="34" fill="url(#hg)"/>
+  <circle cx="270" cy="398" r="9" fill="none" stroke="#ff7a1a" stroke-width="4"/>`;
+  const C=2*Math.PI*26;let pills='';
   for(let p=1;p<=15;p++){const[x,y]=P[p];const r=res[p];const has=r&&r.a>0;const v=has?pct(r.m,r.a):0;const on=hl===p;
-    const fill=on?'var(--acc)':has?col(v):'var(--empty)';const tc=has||on?'#fff':'var(--ink)';
+    const c=on?'#ff7a1a':has?(v>=70?'#2fd27a':v>=40?'#ffa726':'#ff4d4d'):'';
     const lbl=has?(mode==='pct'?v+'%':r.m+'/'+r.a):'';
-    s+=`<g class="pos" data-p="${p}" ${interactive?`tabindex="0" role="button" aria-label="Posición ${p}${has?', '+lbl:''}"`:''} ${hl&&!on?'opacity=".45"':''}>
+    s+=`<g class="pos" data-p="${p}" ${interactive?`tabindex="0" role="button" aria-label="Posición ${p}${has?', '+lbl:''}"`:''} ${hl&&!on?'opacity=".4"':''}>
      <circle cx="${x}" cy="${y}" r="33" fill="transparent"/>
-     ${on?`<circle cx="${x}" cy="${y}" r="38" fill="none" stroke="var(--acc)" stroke-width="5"/>`:''}
-     <circle class="dot" cx="${x}" cy="${y}" r="27" fill="${fill}" stroke="#1d1a17" stroke-width="3"/>
-     <text x="${x}" y="${y+10}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="28" fill="${tc}">${p}</text>
-     ${has&&!hl?`<rect x="${x+2}" y="${y-48}" width="50" height="24" rx="12" fill="#1d1a17"/><text x="${x+27}" y="${y-30}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="18" fill="#fff">${lbl}</text>`:''}
-    </g>`}
-  return s+'</svg>'}
+     ${c?`<circle cx="${x}" cy="${y}" r="31" fill="${c}" opacity=".18"/>`:''}
+     <circle class="dot" cx="${x}" cy="${y}" r="26" fill="#0f1720" stroke="#2c3a49" stroke-width="6"/>
+     ${c?`<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(on?C:Math.max(C*v/100,.01)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${x} ${y})"/>`:''}
+     <text x="${x}" y="${y+(has&&mode==='pct'?7:10)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="${has&&mode==='pct'?20:28}" fill="#f2f5f8">${has&&mode==='pct'?v+'%':p}</text>
+    </g>`;
+    if(has&&!hl)pills+=`<g pointer-events="none"><rect x="${x+4}" y="${y-48}" width="${mode==='pct'?30:50}" height="22" rx="11" fill="${mode==='pct'?'#243142':c}"/><text x="${x+4+(mode==='pct'?15:25)}" y="${y-31.5}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="17" fill="${mode==='pct'?'#f2f5f8':'#0e151d'}">${mode==='pct'?p:lbl}</text></g>`}
+  return s+pills+'</svg>'}
 
 function zones(a){return `<div class="big"><div class="num" style="color:${a.t.a?col(pct(a.t.m,a.t.a)):'var(--mute)'}">${a.t.a?pct(a.t.m,a.t.a)+'%':'–'}</div><span>${a.t.m} de ${a.t.a} canastas</span></div>`+
   ZONES.map((Z,i)=>{const z=a.z[i],v=pct(z.m,z.a);return `<div class="zrow"><b>${Z.n} <small style="color:var(--mute);font-weight:400">${Z.p[0]}–${Z.p[4]}</small></b><div class="bar"><i style="width:${v}%;background:${col(v)}"></i></div><div class="v">${z.a?v+'% · '+z.m+'/'+z.a:'sin tiros'}</div></div>`}).join('')}
@@ -85,6 +88,22 @@ function renderTrain(){const sh=S.current.shots;const a=agg([sh]);const res={};f
   $('sum-train').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Esta sesión</h2>`+zones(a);
   $('save').disabled=!n;$('reset').disabled=!n;
   $('hint').textContent=n===15?'¡Completaste las 15 posiciones! Toca Guardar sesión.':'Toca una posición en la cancha para anotar cuántas entraron de 10.'}
+
+/* ---------- Inicio ---------- */
+const ICO={ball:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>',
+ timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4M12 2v3"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16l4-5 3 3 5-7"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>'};
+function renderHome(){const a=agg(S.sessions.map(s=>s.shots)).t;const R=S.rutina&&S.rutina.day===today()?S.rutina:null;const st=streak();
+  const n=S.sessions.length+S.games.length+S.matches.length;const live=S.match;
+  const tile=(go,ic,t,sub,val)=>`<button class="tile" data-go="${go}"><span class="ic">${ICO[ic]}</span><span><b>${t}</b><small>${sub}</small></span><span class="val">${val||''}</span></button>`;
+  $('home').innerHTML=`<img class="home-logo" src="logo.jpg" alt="Tiro 15" width="480" height="501">
+  <button class="pri go" data-go="match">${live?`Seguir partido · ${mscore(live).a}–${mscore(live).b}`:'Empezar partido'}</button>
+  ${tile('train','ball','Práctica de tiros','15 posiciones · 10 tiros en cada una',Object.keys(S.current.shots).length?Object.keys(S.current.shots).length+'/15':'')}
+  ${tile('play','timer','Retos de entrenamiento',R&&R.done?'Rutina de hoy completa':'Rutina del día, contra reloj y bajo presión',st?st+(st===1?' día':' días'):'')}
+  ${tile('stats','chart','Estadísticas','Rendimiento por posición, zona y jugador',a.a?pct(a.m,a.a)+'%':'')}
+  ${tile('hist','cal','Historial',n?`${n} ${n===1?'registro guardado':'registros guardados'}`:'Todavía no hay registros','')}`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();show(b.dataset.go)}});
 
 /* ---------- Retos ---------- */
 function streak(){const set=new Set(S.days);const d=new Date();if(!set.has(dkey(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
@@ -222,6 +241,7 @@ const mscore=(m,n=m.ev.length)=>{let a=0,b=0;for(let i=0;i<n;i++){const e=m.ev[i
 const pstat=m=>{const r={};for(const p of m.players)r[p.id]={1:0,2:0,3:0,pts:0};for(const e of m.ev)if(e.s==='a'&&r[e.p]){r[e.p][e.v]++;r[e.p].pts+=e.v}return r};
 const pname=(m,id)=>{const p=m.players.find(x=>x.id===id);return p?p.name:'?'};
 const pnum=p=>p.num!==''?'#'+p.num:'';
+const av=p=>`<span class="av" aria-hidden="true">${esc(p.num!==''?p.num:p.name.split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase())}</span>`;
 const mdate=t=>new Date(t).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'});
 function feedHTML(m,limit,ctrl){const L=[];let a=0,b=0;
   m.ev.forEach((e,i)=>{e.s==='a'?a+=e.v:b+=e.v;L.push({e,i,a,b})});
@@ -245,8 +265,8 @@ function renderMatch(){const M=S.match;let h='';
   if(M){const sc=mscore(M),st=pstat(M);
     h=`<div class="sb"><div class="sbg"><div class="tn">${esc(M.team)}</div><div></div><div class="tn">${esc(M.rival)}</div><div class="num">${sc.a}</div><div class="dash">–</div><div class="num">${sc.b}</div></div>
      <div class="seg">${QS.map((q,i)=>`<button data-q="${i+1}" class="${M.q===i+1?'on':''}" aria-pressed="${M.q===i+1}">${i<4?(i+1)+'.º':'Prór.'}</button>`).join('')}</div></div>
-     <div class="card lvc" style="margin-top:0">${(()=>{const gr=byCat(M.players);return gr.map(([c,ps])=>catHdr(gr,c)+ps.map(p=>{const s=st[p.id];return `<div class="prow lv"><span class="dorsal">${esc(pnum(p))}</span><span class="pn"><span class="nm">${esc(p.name)}</span><small>${[s.pts+' pts',s[1]&&s[1]+(s[1]===1?' libre':' libres'),s[2]&&s[2]+(s[2]===1?' doble':' dobles'),s[3]&&s[3]+(s[3]===1?' triple':' triples')].filter(Boolean).join(' · ')}</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="${p.id}" aria-label="${esc(p.name)} más ${v}">+${v}</button>`).join('')}</div></div>`}).join('')).join('')})()}</div>
-     <div class="card rival lvc"><div class="prow lv"><span class="dorsal" style="color:#55606b">R</span><span class="pn"><span class="nm">${esc(M.rival)}</span><small>${sc.b} pts</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="" aria-label="Rival más ${v}">+${v}</button>`).join('')}</div></div></div>
+     <div class="card lvc" style="margin-top:0">${(()=>{const gr=byCat(M.players);return gr.map(([c,ps])=>catHdr(gr,c)+ps.map(p=>{const s=st[p.id];return `<div class="prow lv">${av(p)}<span class="pn"><span class="nm">${esc(p.name)}</span><small>${[s.pts+' pts',s[1]&&s[1]+(s[1]===1?' libre':' libres'),s[2]&&s[2]+(s[2]===1?' doble':' dobles'),s[3]&&s[3]+(s[3]===1?' triple':' triples')].filter(Boolean).join(' · ')}</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="${p.id}" aria-label="${esc(p.name)} más ${v}">+${v}</button>`).join('')}</div></div>`}).join('')).join('')})()}</div>
+     <div class="card rival lvc"><div class="prow lv"><span class="av rv" aria-hidden="true">R</span><span class="pn"><span class="nm">${esc(M.rival)}</span><small>${sc.b} pts</small></span><div class="pb">${[1,2,3].map(v=>`<button data-pt="${v}" data-pid="" aria-label="Rival más ${v}">+${v}</button>`).join('')}</div></div></div>
      <div class="btns"><button data-undo ${M.ev.length?'':'disabled'}>Deshacer último</button><button class="pri" data-screen>Pantalla de puntos</button></div>
      <div class="card"><h2 style="font-size:24px">Canastas del partido</h2>${M.ev.length?feedHTML(M,12,true):'<p class="hint" style="margin:6px 0">Aquí van apareciendo las canastas.</p>'}</div>
      <div class="btns"><button class="ghost" data-names style="flex:1">Cambiar nombres</button><button class="ghost" data-end style="flex:1">Terminar partido</button></div>`}
@@ -259,7 +279,7 @@ function renderMatch(){const M=S.match;let h='';
      <label class="lab" for="m-rival">Rival</label><input class="in" id="m-rival" maxlength="30" placeholder="Nombre del rival" autocomplete="off" value="${esc(MV.rival||'')}">
      <div class="lab">Jugadores (${T.players.length})${T.players.length?` · juegan hoy: ${T.players.filter(p=>!p.off).length}`:''}</div>
      ${T.players.length?'<p class="hint" style="font-size:14px;margin:2px 0 4px">Marca quién juega hoy. Toca un nombre para cambiarlo o ponerle categoría.</p>':''}
-     ${(()=>{const gr=byCat(T.players);return gr.map(([c,ps])=>catHdr(gr,c,`<button class="ghost" data-catall="${esc(c)}">${ps.every(p=>!p.off)?'Ninguno':'Todos'}</button>`)+ps.map(p=>`<div class="prow st"><button class="conv ${p.off?'':'on'}" data-conv="${p.id}" aria-pressed="${!p.off}" aria-label="${esc(p.name)} juega hoy">${p.off?'':'✓'}</button><button class="pedit" data-editp="${p.id}"><span class="dorsal">${esc(pnum(p))}</span><span class="nm">${esc(p.name)}</span></button></div>`).join('')).join('')})()||'<p class="hint" style="margin:4px 0">Todavía no hay jugadores. Agrega uno abajo.</p>'}
+     ${(()=>{const gr=byCat(T.players);return gr.map(([c,ps])=>catHdr(gr,c,`<button class="ghost" data-catall="${esc(c)}">${ps.every(p=>!p.off)?'Ninguno':'Todos'}</button>`)+ps.map(p=>`<div class="prow st"><button class="conv ${p.off?'':'on'}" data-conv="${p.id}" aria-pressed="${!p.off}" aria-label="${esc(p.name)} juega hoy">${p.off?'':'✓'}</button><button class="pedit" data-editp="${p.id}">${av(p)}<span class="nm">${esc(p.name)}</span></button></div>`).join('')).join('')})()||'<p class="hint" style="margin:4px 0">Todavía no hay jugadores. Agrega uno abajo.</p>'}
      <div class="lab" style="margin-top:14px">Agregar jugador</div>
      <div class="addp"><input class="in" id="p-num" inputmode="numeric" maxlength="3" placeholder="N.º" aria-label="Número de camiseta" autocomplete="off"><input class="in" id="p-name" maxlength="24" placeholder="Nombre o apodo" aria-label="Nombre del jugador" autocomplete="off"></div>
      <div class="addp2"><input class="in" id="p-cat" maxlength="20" placeholder="Categoría (opcional)" aria-label="Categoría" list="catlist0" autocomplete="off" value="${esc(MV.lastCat||'')}"><datalist id="catlist0">${[...new Set(T.players.map(p=>p.cat).filter(Boolean))].sort(catSort).map(c=>`<option value="${esc(c)}">`).join('')}</datalist><button id="p-add">Agregar</button></div>
@@ -359,7 +379,7 @@ function renderStats(){const L=S.sessions;
     h+=`<p class="hint" style="font-size:14px">PJ: partidos jugados · L: tiros libres · D: dobles · T: triples · Prom.: puntos por partido</p>`}
   $('stats').innerHTML=h}
 
-function render(){renderTrain();renderPlay();renderMatch();renderHist();renderStats()}
+function render(){renderHome();renderTrain();renderPlay();renderMatch();renderHist();renderStats()}
 
 /* ---------- Hoja para anotar una posición ---------- */
 let SH=null,mode='pick',tally=[];
@@ -417,10 +437,10 @@ $('impShow').onclick=()=>{$('impBox').hidden=!$('impBox').hidden};
 $('imp').onclick=()=>{let d;try{d=clean(JSON.parse($('impTxt').value))}catch(e){toast('Ese texto no es una copia válida');return}
   ask('¿Restaurar?',`Se van a reemplazar los datos actuales por ${d.sessions.length} sesiones, ${d.games.length} retos y ${d.matches.length} partidos de la copia.`,'Restaurar',()=>{S=d;store();render();$('impBox').hidden=true;toast('Datos restaurados')})};
 
-let cur='train';
-const HDR={play:'Retos',match:'Partido',stats:'Tus porcentajes'};
-function show(v){cur=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(v==='train')renderTrain();else if(v==='hist'){const n=S.sessions.length+S.games.length+S.matches.length;$('hdr').textContent=n+(n===1?' registro':' registros')}else{if(v==='play')renderPlay();if(v==='match')renderMatch();$('hdr').textContent=HDR[v]}window.scrollTo(0,0)}
+let cur='home';
+const HDR={home:'Inicio',play:'Retos',match:'Partido',stats:'Tus porcentajes'};
+function show(v){cur=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='hist'?'stats':v)));
+  if(v==='train')renderTrain();else if(v==='hist'){const n=S.sessions.length+S.games.length+S.matches.length;$('hdr').textContent=n+(n===1?' registro':' registros')}else{if(v==='home')renderHome();if(v==='play')renderPlay();if(v==='match')renderMatch();$('hdr').textContent=HDR[v]}window.scrollTo(0,0)}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
