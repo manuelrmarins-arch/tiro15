@@ -161,6 +161,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:5
 .pedit .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
 .addp{grid-template-columns:76px minmax(0,1fr)!important}
 .addp2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.gate{position:fixed;inset:0;z-index:40;background:var(--paint);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px max(20px,env(safe-area-inset-left))}
+.gate[hidden]{display:none}
+.gate form{width:100%;max-width:380px;text-align:center}
+.gate img{width:96px;height:96px;border-radius:22px;box-shadow:0 6px 20px rgb(0 0 0/.25)}
+.gate h1{font-size:44px;margin:14px 0 6px}.gate p{margin:0 0 16px;opacity:.95}
+.gate input{width:100%;min-height:56px;border-radius:12px;border:0;font:600 22px/1 Barlow,sans-serif;text-align:center;letter-spacing:2px;text-transform:uppercase;padding:0 12px;color:#1d1a17;background:#fff}
+.gate button{width:100%;margin-top:12px;background:#1d1a17;color:#fff;min-height:56px;font-size:19px}
+.gate .err{min-height:24px;margin-top:10px;font-weight:600;color:#fff3c4}
 </style>
 </head>
 <body>
@@ -206,6 +214,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:5
   <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Historial</button>
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Datos</button>
 </nav>
+<div class="gate" id="gate" hidden><form id="gateF" autocomplete="off"><img src="icon-192.png" alt=""><h1>Tiro 15</h1><p>Escribe tu código de acceso para entrar.</p>
+<input id="gateC" aria-label="Código de acceso" autocapitalize="characters" spellcheck="false" maxlength="30"><button type="submit">Entrar</button><div class="err" id="gateE" role="alert"></div></form></div>
 <div class="stage" id="stage"></div>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>

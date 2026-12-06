@@ -417,6 +417,16 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 
+/* ---------- Código de acceso ---------- */
+const CODE_H='2db33af713d2b4f70f9a72108011c35b92320517598138d4280dc2741aa305a0';
+const hashCode=async t=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tiro15:'+t.toUpperCase().replace(/[^A-Z0-9]/g,'')));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+(()=>{let ok=false;try{ok=localStorage.getItem('tiro15.ok')===CODE_H}catch(e){}
+  if(ok||!(window.crypto&&crypto.subtle))return;
+  $('gate').hidden=false;setTimeout(()=>{try{$('gateC').focus()}catch(e){}},100);
+  $('gateF').addEventListener('submit',async e=>{e.preventDefault();const v=$('gateC').value;if(!v.trim())return;
+    if(await hashCode(v)===CODE_H){try{localStorage.setItem('tiro15.ok',CODE_H)}catch(_){}$('gate').hidden=true;toast('¡Bienvenido!')}
+    else{$('gateE').textContent='Ese código no es correcto. Prueba otra vez.';$('gateC').select()}})})();
+
 load();render();
 try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
