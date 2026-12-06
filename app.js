@@ -6,7 +6,7 @@ const zoneOf=p=>ZONES[Math.floor((p-1)/5)];
 const KEY='tiro15.v1';
 const OPTS={rn:[5,10,15],rs:[5,8,12],rz:['all','0','1','2'],pt:['3-5','5-8','7-10'],pp:['azar','misma','floja'],pc:[0,60,90],voz:[true,false]};
 const DEF={rn:10,rs:8,rz:'all',pt:'3-5',pp:'azar',pc:0,voz:true};
-let S={sessions:[],games:[],days:[],rutina:null,opts:{...DEF},team:{name:'',players:[]},match:null,matches:[],current:{start:Date.now(),shots:{}}};
+let S={sessions:[],games:[],days:[],rutina:null,opts:{...DEF},teams:[],teamSel:'',match:null,matches:[],current:{start:Date.now(),shots:{}}};
 
 /* ---------- Datos ---------- */
 const int=(v,a,b)=>{v=Number(v);return Number.isInteger(v)&&v>=a&&v<=b?v:null};
@@ -20,14 +20,18 @@ function clean(d){d=d&&typeof d==='object'?d:{};
   let rutina=null;const r=d.rutina;
   if(r&&dayOk(r.day)&&Array.isArray(r.items)){const items=r.items.map(x=>({p:int(x&&x.p,1,15),goal:int(x&&x.goal,1,10)||5,res:int(x&&x.res,0,10)})).filter(x=>x.p);if(items.length)rutina={day:r.day,done:!!r.done,items}}
   const opts={...DEF};const o=d.opts||{};for(const k in OPTS)if(OPTS[k].includes(o[k]))opts[k]=o[k];
-  const team={name:txt(d.team&&d.team.name,30),players:cleanPlayers(d.team&&d.team.players)};
+  const tin=Array.isArray(d.teams)?d.teams:(d.team&&(txt(d.team.name,30)||cleanPlayers(d.team.players).length)?[{id:'t1',name:d.team.name,players:d.team.players}]:[]);
+  const teams=[];for(const t of tin.slice(0,10)){if(!t||typeof t!=='object')continue;let id=idOk(t.id)?t.id:uid();if(teams.some(x=>x.id===id))id=uid();teams.push({id,name:txt(t.name,30),players:cleanPlayers(t.players)})}
+  const teamSel=teams.some(t=>t.id===d.teamSel)?d.teamSel:(teams[0]?teams[0].id:'');
   const match=cleanMatch(d.match);const matches=(Array.isArray(d.matches)?d.matches:[]).map(cleanMatch).filter(m=>m&&m.ev.length);
-  return{sessions,games,days,rutina,opts,team,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
+  for(const m of [match,...matches])if(m&&!m.tid){const t=teams.find(t=>t.name.toLowerCase()===m.team.toLowerCase());if(t)m.tid=t.id}
+  return{sessions,games,days,rutina,opts,teams,teamSel,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
 const txt=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n):'';
+const idOk=v=>typeof v==='string'&&/^[a-z0-9]{1,12}$/.test(v);
 const cleanPlayers=a=>(Array.isArray(a)?a:[]).slice(0,20).map(p=>({id:p&&typeof p.id==='string'&&/^[a-z0-9]{1,12}$/.test(p.id)?p.id:null,name:txt(p&&p.name,24),num:String((p&&p.num)??'').replace(/\D/g,'').slice(0,3)})).filter(p=>p.id&&p.name);
 function cleanMatch(m){if(!m||typeof m!=='object')return null;const players=cleanPlayers(m.players);
   const ev=(Array.isArray(m.ev)?m.ev:[]).slice(0,1500).map(e=>({q:int(e&&e.q,1,5)||1,s:e&&e.s==='b'?'b':'a',p:e&&e.s!=='b'&&players.some(x=>x.id===e.p)?e.p:'',v:int(e&&e.v,1,3),t:Number(e&&e.t)||0})).filter(e=>e.v&&(e.s==='b'||e.p));
-  return{id:String(Number(m.id)||Date.now()),start:Number(m.start)||Date.now(),ended:Number(m.ended)||0,team:txt(m.team,30)||'Mi equipo',rival:txt(m.rival,30)||'Rival',q:int(m.q,1,5)||1,players,ev}}
+  return{id:String(Number(m.id)||Date.now()),tid:idOk(m.tid)?m.tid:'',start:Number(m.start)||Date.now(),ended:Number(m.ended)||0,team:txt(m.team,30)||'Mi equipo',rival:txt(m.rival,30)||'Rival',q:int(m.q,1,5)||1,players,ev}}
 const load=()=>{try{const t=localStorage.getItem(KEY);if(t)S=clean(JSON.parse(t))}catch(e){}};
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -201,6 +205,7 @@ const QL=['1.º cuarto','2.º cuarto','3.º cuarto','4.º cuarto','Prórroga'],Q
 const VN={1:'tiro libre',2:'doble',3:'triple'};
 let MV={done:null,last:0};
 const uid=()=>Math.random().toString(36).slice(2,10);
+function curTeam(){let T=S.teams.find(t=>t.id===S.teamSel);if(!T){if(!S.teams.length)S.teams.push({id:uid(),name:'',players:[]});T=S.teams[0];S.teamSel=T.id}return T}
 const mscore=(m,n=m.ev.length)=>{let a=0,b=0;for(let i=0;i<n;i++){const e=m.ev[i];e.s==='a'?a+=e.v:b+=e.v}return{a,b}};
 const pstat=m=>{const r={};for(const p of m.players)r[p.id]={1:0,2:0,3:0,pts:0};for(const e of m.ev)if(e.s==='a'&&r[e.p]){r[e.p][e.v]++;r[e.p].pts+=e.v}return r};
 const pname=(m,id)=>{const p=m.players.find(x=>x.id===id);return p?p.name:'?'};
@@ -235,29 +240,34 @@ function renderMatch(){const M=S.match;let h='';
      <div class="btns"><button class="ghost" data-end style="flex:1">Terminar partido</button></div>`}
   else if(MV.done&&S.matches.find(m=>m.id===MV.done)){const m=S.matches.find(m=>m.id===MV.done);
     h=summaryHTML(m,`<div class="btns"><button class="pri" data-new>Nuevo partido</button></div>`)}
-  else{const T=S.team;
+  else{const T=curTeam();
     h=`<div class="card" style="margin-top:0"><h2 style="font-size:28px">Nuevo partido</h2><p class="hint" style="margin:4px 0 0">Anota los puntos de cada jugador de tu equipo y el total del rival.</p>
-     <label class="lab" for="m-team">Tu equipo</label><input class="in" id="m-team" maxlength="30" value="${esc(T.name)}" placeholder="Por ejemplo: Sanlo" autocomplete="off">
+     <div class="lab">¿Qué equipo juega?</div><div class="seg">${S.teams.map(t=>`<button data-team="${t.id}" class="${t.id===T.id?'on':''}" aria-pressed="${t.id===T.id}">${esc(t.name||'Sin nombre')}</button>`).join('')}<button data-newteam class="ghost">+ Nuevo equipo</button></div>
+     <label class="lab" for="m-team">Nombre del equipo</label><input class="in" id="m-team" maxlength="30" value="${esc(T.name)}" placeholder="Por ejemplo: Sanlo" autocomplete="off">
      <label class="lab" for="m-rival">Rival</label><input class="in" id="m-rival" maxlength="30" placeholder="Nombre del rival" autocomplete="off" value="${esc(MV.rival||'')}">
      <div class="lab">Jugadores (${T.players.length})</div>
      ${T.players.map(p=>`<div class="prow"><span class="dorsal">${esc(pnum(p))}</span><span class="pn">${esc(p.name)}</span><button class="ghost" data-delp="${p.id}" aria-label="Quitar a ${esc(p.name)}">Quitar</button></div>`).join('')||'<p class="hint" style="margin:4px 0">Todavía no hay jugadores. Agrega uno abajo.</p>'}
      <div class="addp"><input class="in" id="p-num" inputmode="numeric" maxlength="3" placeholder="N.º" aria-label="Número de camiseta" autocomplete="off"><input class="in" id="p-name" maxlength="24" placeholder="Nombre o apodo" aria-label="Nombre del jugador" autocomplete="off"><button id="p-add">Agregar</button></div>
      <p class="hint" style="font-size:14px">Basta con el nombre o el apodo. Todo queda guardado solo en este teléfono.</p>
-     <div class="btns"><button class="pri" data-mstart ${T.players.length?'':'disabled'}>Empezar partido</button></div></div>
+     <div class="btns"><button class="pri" data-mstart ${T.players.length?'':'disabled'}>Empezar partido</button></div>
+     ${S.teams.length>1?`<div class="btns"><button class="ghost" data-delteam style="flex:1">Borrar el equipo ${esc(T.name||'Sin nombre')}</button></div>`:''}</div>
      ${S.matches.length?`<p class="hint">Los partidos terminados están en Historial.</p>`:''}`}
   $('match').innerHTML=h;
   if(SCR)drawScreen()}
 function addPlayer(){const n=$('p-name'),u=$('p-num');const name=txt(n.value,24);if(!name){n.focus();return}
-  if(S.team.players.length>=20){toast('Máximo 20 jugadores');return}
-  S.team.players.push({id:uid(),name,num:u.value.replace(/\D/g,'').slice(0,3)});saveTeamName();store();renderMatch();$('p-name').focus()}
-function saveTeamName(){const t=$('m-team');if(t)S.team.name=txt(t.value,30);const r=$('m-rival');if(r)MV.rival=txt(r.value,30)}
+  if(curTeam().players.length>=20){toast('Máximo 20 jugadores');return}
+  curTeam().players.push({id:uid(),name,num:u.value.replace(/\D/g,'').slice(0,3)});saveTeamName();store();renderMatch();$('p-name').focus()}
+function saveTeamName(){const t=$('m-team');if(t)curTeam().name=txt(t.value,30);const r=$('m-rival');if(r)MV.rival=txt(r.value,30)}
 $('match').addEventListener('change',e=>{if(e.target.id==='m-team'||e.target.id==='m-rival'){saveTeamName();store()}});
 $('match').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='p-name'||e.target.id==='p-num')){e.preventDefault();addPlayer()}});
 $('match').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const M=S.match;
   if(b.id==='p-add')addPlayer();
-  else if(b.dataset.delp){saveTeamName();S.team.players=S.team.players.filter(p=>p.id!==b.dataset.delp);store();renderMatch()}
-  else if(b.hasAttribute('data-mstart')){saveTeamName();if(!S.team.players.length)return;
-    S.match={id:String(Date.now()),start:Date.now(),ended:0,team:S.team.name||'Mi equipo',rival:MV.rival||'Rival',q:1,players:S.team.players.map(p=>({...p})),ev:[]};
+  else if(b.dataset.team){saveTeamName();S.teamSel=b.dataset.team;store();renderMatch()}
+  else if(b.hasAttribute('data-newteam')){saveTeamName();if(S.teams.length>=10){toast('Máximo 10 equipos');return}const t={id:uid(),name:'',players:[]};S.teams.push(t);S.teamSel=t.id;store();renderMatch();$('m-team').focus()}
+  else if(b.hasAttribute('data-delteam')){const T=curTeam();ask('¿Borrar este equipo?',`Se borra ${esc(T.name||'el equipo')} y su lista de jugadores. Los partidos ya jugados quedan en el historial.`,'Borrar equipo',()=>{S.teams=S.teams.filter(t=>t.id!==T.id);S.teamSel=S.teams[0]?S.teams[0].id:'';store();renderMatch()})}
+  else if(b.dataset.delp){saveTeamName();{const T=curTeam();T.players=T.players.filter(p=>p.id!==b.dataset.delp)}store();renderMatch()}
+  else if(b.hasAttribute('data-mstart')){saveTeamName();const T=curTeam();if(!T.players.length)return;
+    S.match={id:String(Date.now()),tid:T.id,start:Date.now(),ended:0,team:T.name||'Mi equipo',rival:MV.rival||'Rival',q:1,players:T.players.map(p=>({...p})),ev:[]};
     MV.rival='';store();unlock();renderMatch();window.scrollTo(0,0)}
   else if(b.dataset.q&&M){M.q=Number(b.dataset.q);store();renderMatch()}
   else if(b.dataset.pt&&M){const v=Number(b.dataset.pt),pid=b.dataset.pid;M.ev.push({q:M.q,s:pid?'a':'b',p:pid,v,t:Date.now()});MV.last=M.ev.length;store();renderMatch();
@@ -316,13 +326,15 @@ function renderStats(){const L=S.sessions;
     h+=`<div class="card"><h2 style="font-size:24px">Retos</h2><div class="kv">
     ${rel.length?`<span>Contra reloj: retos jugados</span><b>${rel.length}</b><span>Contra reloj: acierto</span><b>${pct(rm,rn)}% · ${rm}/${rn}</b>`:''}
     ${pre.length?`<span>Bajo presión: partidos</span><b>${pre.length}</b><span>Bajo presión: ganados</span><b>${pre.filter(g=>g.win).length} (${pct(pre.filter(g=>g.win).length,pre.length)}%)</b>`:''}</div></div>`}
-  if(S.matches.length){const MS=S.matches;let w=0,l=0;const tot={};
-    for(const m of MS){const sc=mscore(m);sc.a>sc.b?w++:sc.a<sc.b?l++:0;const st=pstat(m);for(const p of m.players){const t=tot[p.id]||(tot[p.id]={name:p.name,num:p.num,g:0,1:0,2:0,3:0,pts:0});t.name=p.name;t.g++;for(const k of [1,2,3,'pts'])t[k]+=st[p.id][k]}}
-    const rows=Object.values(tot).sort((a,b)=>b.pts-a.pts);
-    h+=`<div class="card"><h2 style="font-size:24px">Partidos</h2><div class="kv"><span>Jugados</span><b>${MS.length}</b><span>Ganados</span><b>${w}</b><span>Perdidos</span><b>${l}</b></div>
-    <div class="lab" style="margin-top:14px">Anotadores de la temporada</div><div class="scroll"><table class="tbl"><thead><tr><th>Jugador</th><th>PJ</th><th>L</th><th>D</th><th>T</th><th>Pts</th><th>Prom.</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.g}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><b>${r.pts}</b></td><td>${(r.pts/r.g).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="hint" style="font-size:14px">PJ: partidos jugados · L: tiros libres · D: dobles · T: triples · Prom.: puntos por partido</p></div>`}
+  if(S.matches.length){
+    const rec=ms=>{let w=0,l=0;for(const m of ms){const sc=mscore(m);sc.a>sc.b?w++:sc.a<sc.b?l++:0}return `<div class="kv"><span>Jugados</span><b>${ms.length}</b><span>Ganados</span><b>${w}</b><span>Perdidos</span><b>${l}</b></div>`};
+    const table=(ms,byName)=>{const tot={};for(const m of ms){const st=pstat(m);for(const p of m.players){const k=byName?p.name.toLowerCase():p.id;const t=tot[k]||(tot[k]={name:p.name,g:0,1:0,2:0,3:0,pts:0});t.name=p.name;t.g++;for(const x of [1,2,3,'pts'])t[x]+=st[p.id][x]}}
+      return `<div class="scroll"><table class="tbl"><thead><tr><th>Jugador</th><th>PJ</th><th>L</th><th>D</th><th>T</th><th>Pts</th><th>Prom.</th></tr></thead><tbody>${Object.values(tot).sort((a,b)=>b.pts-a.pts).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.g}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><b>${r.pts}</b></td><td>${(r.pts/r.g).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`};
+    const groups={};for(const m of S.matches){const k=m.tid||'n:'+m.team.toLowerCase();const g=groups[k]||(groups[k]={name:m.team,ms:[]});g.ms.push(m);g.name=m.team;const t=S.teams.find(t=>t.id===m.tid);if(t&&t.name)g.name=t.name}
+    const GR=Object.values(groups);
+    if(GR.length>1)h+=`<div class="card"><h2 style="font-size:24px">Partidos: todos los equipos</h2>${rec(S.matches)}<div class="lab" style="margin-top:14px">Anotadores (sumando todos los equipos)</div>${table(S.matches,true)}</div>`;
+    for(const g of GR)h+=`<div class="card"><h2 style="font-size:24px">Partidos: ${esc(g.name)}</h2>${rec(g.ms)}<div class="lab" style="margin-top:14px">Anotadores de ${esc(g.name)}</div>${table(g.ms,false)}</div>`;
+    h+=`<p class="hint" style="font-size:14px">PJ: partidos jugados · L: tiros libres · D: dobles · T: triples · Prom.: puntos por partido</p>`}
   $('stats').innerHTML=h}
 
 function render(){renderTrain();renderPlay();renderMatch();renderHist();renderStats()}
