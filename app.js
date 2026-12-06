@@ -405,6 +405,14 @@ $('hist').addEventListener('click',e=>{const sb=e.target.closest('button[data-sh
   else if(e.target.closest('.del'))ask('¿Borrar?','No se puede deshacer.','Borrar',()=>{const id=li.dataset.id;S.sessions=S.sessions.filter(s=>s.id!==id);S.games=S.games.filter(g=>g.id!==id);S.matches=S.matches.filter(m=>m.id!==id);store();render();toast('Borrado')})});
 
 $('exp').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Datos copiados')}catch(e){$('impBox').hidden=false;$('impTxt').value=t;$('impTxt').select();toast('Copia el texto de abajo')}};
+$('clr').addEventListener('click',e=>{const b=e.target.closest('button[data-clr]');if(!b)return;const k=b.dataset.clr;
+  const nm=S.matches.length,nt=S.sessions.length+S.games.length;
+  const what=k==='m'?`${nm} ${nm===1?'partido':'partidos'}`:k==='t'?`${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'}, la racha y la rutina de hoy`:`${nm} ${nm===1?'partido':'partidos'} y ${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'}, la racha y la rutina de hoy`;
+  if((k==='m'&&!nm)||(k==='t'&&!nt&&!S.days.length)||(k==='all'&&!nm&&!nt&&!S.days.length)){toast('No hay nada que borrar');return}
+  ask('¿Borrar historial?',`Se van a borrar ${what}. Los equipos y jugadores se mantienen. Esto no se puede deshacer: si quieres guardar algo, antes toca "Copiar mis datos".`,'Borrar',()=>{
+    if(k!=='t'){S.matches=[];MV.done=null}
+    if(k!=='m'){S.sessions=[];S.games=[];S.days=[];S.rutina=null}
+    store();render();toast('Historial borrado')})});
 $('impShow').onclick=()=>{$('impBox').hidden=!$('impBox').hidden};
 $('imp').onclick=()=>{let d;try{d=clean(JSON.parse($('impTxt').value))}catch(e){toast('Ese texto no es una copia válida');return}
   ask('¿Restaurar?',`Se van a reemplazar los datos actuales por ${d.sessions.length} sesiones, ${d.games.length} retos y ${d.matches.length} partidos de la copia.`,'Restaurar',()=>{S=d;store();render();$('impBox').hidden=true;toast('Datos restaurados')})};
