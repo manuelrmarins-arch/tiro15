@@ -332,6 +332,49 @@ function drawScreen(){const M=S.match;if(!M){closeScreen();return}const sc=mscor
   <div class="big-sb"><div class="sbg"><div class="tn">${esc(M.team)}</div><div></div><div class="tn">${esc(M.rival)}</div><div class="num">${sc.a}</div><div class="dash">–</div><div class="num">${sc.b}</div></div><div class="qq">${QL[M.q-1]}</div></div>
   <div class="card" style="margin-top:0">${M.ev.length?feedHTML(M,40,false):'<p class="hint">Todavía no hay canastas.</p>'}</div>`}
 
+
+/* ---------- Estadísticas de partidos ---------- */
+function matchGroups(){const g={};for(const m of S.matches){const k=m.tid||'n:'+m.team.toLowerCase();const x=g[k]||(g[k]={k,name:m.team,ms:[]});x.ms.push(m);x.name=m.team;const t=S.teams.find(t=>t.id===m.tid);if(t&&t.name)x.name=t.name}return Object.values(g)}
+const sdate=t=>new Date(t).toLocaleDateString('es',{day:'numeric',month:'short'});
+function matchStats(){const GR=matchGroups();let k=MV.sf||'';if(k!=='all'&&!GR.some(g=>g.k===k))k=GR.length>1?'all':GR[0].k;
+  const ms=(k==='all'?S.matches:GR.find(g=>g.k===k).ms).slice().sort((a,b)=>a.start-b.start);const byName=k==='all';const tname=k==='all'?'Todos los equipos':GR.find(g=>g.k===k).name;
+  let h=`<h2 style="font-size:28px;margin:6px 4px 8px">Partidos</h2>`;
+  if(GR.length>1)h+=`<div class="seg">${[{k:'all',name:'Todos'},...GR].map(g=>`<button data-sf="${esc(g.k)}" class="${g.k===k?'on':''}" aria-pressed="${g.k===k}">${esc(g.name)}</button>`).join('')}</div>`;
+  // Récords
+  let w=0,l=0,e=0,pf=0,pa=0,top=null,bw=null,bl=null;
+  for(const m of ms){const sc=mscore(m);pf+=sc.a;pa+=sc.b;sc.a>sc.b?w++:sc.a<sc.b?l++:e++;const d=sc.a-sc.b;
+    if(!top||sc.a>top.sc.a)top={m,sc};if(d>0&&(!bw||d>bw.d))bw={m,sc,d};if(d<0&&(!bl||d<bl.d))bl={m,sc,d}}
+  const line=x=>`${x.sc.a}–${x.sc.b} vs ${esc(x.m.rival)} · ${sdate(x.m.start)}`;
+  h+=`<div class="card"><h2 style="font-size:24px">Récords · ${esc(tname)}</h2>
+   <div class="stat3"><div><span class="num">${ms.length}</span>Jugados</div><div><span class="num" style="color:var(--ok)">${w}</span>Ganados</div><div><span class="num" style="color:var(--low)">${l}</span>Perdidos${e?` · ${e} emp.`:''}</div></div>
+   <div class="rk"><span>Puntos por partido</span><b>${(pf/ms.length).toFixed(1)} a favor · ${(pa/ms.length).toFixed(1)} en contra</b></div>
+   <div class="rk"><span>Más puntos anotados</span><b>${line(top)}</b></div>
+   ${bw?`<div class="rk"><span>Mayor victoria (+${bw.d})</span><b>${line(bw)}</b></div>`:''}${bl?`<div class="rk"><span>Peor derrota (${bl.d})</span><b>${line(bl)}</b></div>`:''}</div>`;
+  // Por cuarto
+  const Q=[1,2,3,4,5].map(q=>{let a=0,b=0;for(const m of ms)for(const ev of m.ev)if(ev.q===q)ev.s==='a'?a+=ev.v:b+=ev.v;const n=q<=4?ms.length:ms.filter(m=>m.ev.some(ev=>ev.q===5)).length;return{q,a,b,n,pa:n?a/n:0,pb:n?b/n:0}}).filter(x=>x.n&&(x.q<=4||x.a||x.b));
+  const qa=Q.filter(x=>x.q<=4).reduce((p,x)=>x.pa>p.pa?x:p,{pa:-1}),qb=Q.filter(x=>x.q<=4).reduce((p,x)=>x.pb>p.pb?x:p,{pb:-1});
+  const mx=Math.max(1,...Q.map(x=>Math.max(x.pa,x.pb)));
+  h+=`<div class="card"><h2 style="font-size:24px">Por cuarto</h2><p class="hint" style="margin:4px 0 10px">Promedio por partido. ${qa.a?`Anotan más en el <b style="color:var(--ink)">${QL[qa.q-1]}</b>`:''}${qb.b?`; reciben más en el <b style="color:var(--ink)">${QL[qb.q-1]}</b>`:''}.</p>
+   ${Q.map(x=>`<div class="qrow"><b>${x.q<=4?x.q+'.º':'Prór.'}</b><div><div class="bar"><i style="width:${100*x.pa/mx}%;background:var(--acc)"></i></div><div class="bar" style="margin-top:4px"><i style="width:${100*x.pb/mx}%;background:#6b7a8a"></i></div></div><div class="v">${x.pa.toFixed(1)}<br><span style="color:var(--mute)">${x.pb.toFixed(1)}</span></div></div>`).join('')}
+   <div class="legend"><span><i style="background:var(--acc)"></i>A favor</span><span><i style="background:#6b7a8a"></i>En contra</span></div></div>`;
+  // Jugadores
+  const tot={};for(const m of ms){const st=pstat(m);for(const p of m.players){const key=byName?p.name.toLowerCase():p.id;const t=tot[key]||(tot[key]={key,name:p.name,g:0,1:0,2:0,3:0,pts:0,best:0});t.name=p.name;t.g++;for(const x of [1,2,3,'pts'])t[x]+=st[p.id][x];t.best=Math.max(t.best,st[p.id].pts)}}
+  const rows=Object.values(tot).sort((a,b)=>b.pts-a.pts||a.name.localeCompare(b.name));
+  h+=`<div class="card"><h2 style="font-size:24px">Jugadores en la temporada</h2><div class="scroll"><table class="tbl"><thead><tr><th>Jugador</th><th>PJ</th><th>L</th><th>D</th><th>T</th><th>Pts</th><th>Prom.</th><th>Mejor</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.g}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><b>${r.pts}</b></td><td>${(r.pts/r.g).toFixed(1)}</td><td>${r.best}</td></tr>`).join('')}</tbody></table></div>
+   <p class="hint" style="font-size:14px">PJ: partidos jugados · L: tiros libres · D: dobles · T: triples · Prom.: puntos por partido · Mejor: más puntos en un partido</p></div>`;
+  // Evolución
+  if(rows.length){const sel=rows.find(r=>r.key===MV.evo)||rows[0];
+    const ser=[];for(const m of ms){const p=m.players.find(p=>(byName?p.name.toLowerCase():p.id)===sel.key);if(p)ser.push({t:m.start,rival:m.rival,pts:pstat(m)[p.id].pts})}
+    const max=Math.max(1,...ser.map(x=>x.pts)),avg=ser.reduce((a,x)=>a+x.pts,0)/ser.length;
+    h+=`<div class="card"><h2 style="font-size:24px">Evolución partido a partido</h2>
+     <label class="lab" for="evo">Jugador</label><select class="in" id="evo">${rows.map(r=>`<option value="${esc(r.key)}" ${r.key===sel.key?'selected':''}>${esc(r.name)}</option>`).join('')}</select>
+     <p class="hint" style="margin:10px 0 4px">${esc(sel.name)}: ${ser.length} ${ser.length===1?'partido':'partidos'} · promedio <b style="color:var(--ink)">${avg.toFixed(1)}</b> puntos</p>
+     <div class="scroll"><div class="bars">${ser.map(x=>`<div class="bcol"><span class="bv">${x.pts}</span><i style="height:${Math.round(120*x.pts/max)}px"></i><span class="bl">${sdate(x.t)}<br>${esc(x.rival)}</span></div>`).join('')}</div></div></div>`}
+  return h}
+$('stats').addEventListener('click',e=>{const b=e.target.closest('button[data-sf]');if(b){MV.sf=b.dataset.sf;renderStats()}});
+$('stats').addEventListener('change',e=>{if(e.target.id==='evo'){MV.evo=e.target.value;renderStats()}});
+
 /* ---------- Historial y estadísticas ---------- */
 function renderHist(){const L=[...S.sessions.map(s=>({k:'s',d:s.date,s})),...S.games.map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m}))].sort((a,b)=>b.d-a.d);
   if(!L.length){$('hist').innerHTML=`<li class="empty" style="border:0;background:none"><div class="num">Todavía no hay sesiones</div>Cuando guardes un entrenamiento o juegues un reto, aparece aquí.</li>`;return}
@@ -368,15 +411,7 @@ function renderStats(){const L=S.sessions;
     h+=`<div class="card"><h2 style="font-size:24px">Retos</h2><div class="kv">
     ${rel.length?`<span>Contra reloj: retos jugados</span><b>${rel.length}</b><span>Contra reloj: acierto</span><b>${pct(rm,rn)}% · ${rm}/${rn}</b>`:''}
     ${pre.length?`<span>Bajo presión: partidos</span><b>${pre.length}</b><span>Bajo presión: ganados</span><b>${pre.filter(g=>g.win).length} (${pct(pre.filter(g=>g.win).length,pre.length)}%)</b>`:''}</div></div>`}
-  if(S.matches.length){
-    const rec=ms=>{let w=0,l=0;for(const m of ms){const sc=mscore(m);sc.a>sc.b?w++:sc.a<sc.b?l++:0}return `<div class="kv"><span>Jugados</span><b>${ms.length}</b><span>Ganados</span><b>${w}</b><span>Perdidos</span><b>${l}</b></div>`};
-    const table=(ms,byName)=>{const tot={};for(const m of ms){const st=pstat(m);for(const p of m.players){const k=byName?p.name.toLowerCase():p.id;const t=tot[k]||(tot[k]={name:p.name,g:0,1:0,2:0,3:0,pts:0});t.name=p.name;t.g++;for(const x of [1,2,3,'pts'])t[x]+=st[p.id][x]}}
-      return `<div class="scroll"><table class="tbl"><thead><tr><th>Jugador</th><th>PJ</th><th>L</th><th>D</th><th>T</th><th>Pts</th><th>Prom.</th></tr></thead><tbody>${Object.values(tot).sort((a,b)=>b.pts-a.pts).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.g}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><b>${r.pts}</b></td><td>${(r.pts/r.g).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`};
-    const groups={};for(const m of S.matches){const k=m.tid||'n:'+m.team.toLowerCase();const g=groups[k]||(groups[k]={name:m.team,ms:[]});g.ms.push(m);g.name=m.team;const t=S.teams.find(t=>t.id===m.tid);if(t&&t.name)g.name=t.name}
-    const GR=Object.values(groups);
-    if(GR.length>1)h+=`<div class="card"><h2 style="font-size:24px">Partidos: todos los equipos</h2>${rec(S.matches)}<div class="lab" style="margin-top:14px">Anotadores (sumando todos los equipos)</div>${table(S.matches,true)}</div>`;
-    for(const g of GR)h+=`<div class="card"><h2 style="font-size:24px">Partidos: ${esc(g.name)}</h2>${rec(g.ms)}<div class="lab" style="margin-top:14px">Anotadores de ${esc(g.name)}</div>${table(g.ms,false)}</div>`;
-    h+=`<p class="hint" style="font-size:14px">PJ: partidos jugados · L: tiros libres · D: dobles · T: triples · Prom.: puntos por partido</p>`}
+  if(S.matches.length)h=matchStats()+(L.length||S.games.length?'<h2 style="font-size:28px;margin:22px 4px 10px">Tiros de práctica</h2>':'')+h;
   $('stats').innerHTML=h}
 
 function render(){renderHome();renderTrain();renderPlay();renderMatch();renderHist();renderStats()}
