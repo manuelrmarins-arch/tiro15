@@ -218,9 +218,25 @@ select.in{font:inherit;font-size:17px;min-height:50px;border-radius:10px;border:
 .edb{min-height:44px;width:48px;padding:0;font-size:15px;color:var(--acc);border-color:#3a2a1c}
 .pnb{background:transparent;text-align:left;padding:4px 2px;min-height:48px;border-radius:8px;font-weight:600;display:block;width:100%}
 .pnb small{display:block;color:var(--mute);font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.court{background:#0c131b}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="t15-wood" x1="0" x2="1"><stop offset="0" stop-color="#b0612a"/><stop offset=".5" stop-color="#c06c30"/><stop offset="1" stop-color="#a95a26"/></linearGradient>
+<linearGradient id="t15-wood2" x1="0" x2="1"><stop offset="0" stop-color="#9f5424"/><stop offset=".5" stop-color="#b3642c"/><stop offset="1" stop-color="#9a5022"/></linearGradient>
+<pattern id="t15-planks" width="72" height="400" patternUnits="userSpaceOnUse" x="20" y="82">
+ <rect width="36" height="400" fill="url(#t15-wood)"/><rect x="36" width="36" height="400" fill="url(#t15-wood2)"/>
+ <path d="M36 0V400M72 0V400" stroke="#5c2c0e" stroke-opacity=".55" stroke-width="1.2"/>
+ <path d="M0 120H36M36 260H72M0 330H36M36 40H72" stroke="#5c2c0e" stroke-opacity=".45" stroke-width="1"/>
+ <path d="M10 0C12 90 8 180 11 400M24 0C22 120 27 250 23 400M48 0C50 100 46 210 49 400M60 0C58 140 63 260 59 400" fill="none" stroke="#7a3d16" stroke-opacity=".18" stroke-width="1"/>
+</pattern>
+<radialGradient id="t15-light" cx=".5" cy="0" r="1.05"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+<linearGradient id="t15-paint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#e5560c" stop-opacity=".75"/></linearGradient>
+<radialGradient id="t15-glow"><stop offset="0" stop-color="#ffb066" stop-opacity=".75"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
+<radialGradient id="t15-btn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#2f4760"/><stop offset="1" stop-color="#0f1823"/></radialGradient>
+<filter id="t15-sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".55"/></filter>
+</defs></svg>
 <header><img src="icon-192.png" alt="" width="40" height="40" style="border-radius:10px;display:block"><h1>Tiro <b>15</b></h1><div class="sub" id="hdr">Inicio</div></header>
 <main>
   <section class="view on" id="v-home"><div id="home"></div></section>

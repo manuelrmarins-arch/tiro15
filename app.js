@@ -50,30 +50,39 @@ const shotRes=shots=>{const r={};for(const[p,ok]of shots){r[p]=r[p]||{m:0,a:0};r
 /* ---------- Cancha ---------- */
 function court(res,mode,interactive,hl){
   let s=`<svg viewBox="-10 82 560 388" role="img" aria-label="Media cancha con 15 posiciones">
-  <defs><radialGradient id="hg"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient></defs>
-  <rect x="-10" y="82" width="560" height="388" fill="var(--wood)"/>
-  <g fill="none" stroke="var(--line)" stroke-width="3">
-   <rect x="188.5" y="257" width="163" height="193" fill="#ff7a1a" fill-opacity=".07"/>
-   <circle cx="270" cy="257" r="60"/>
+  <rect x="-10" y="82" width="560" height="388" fill="#0c131b"/>
+  <rect x="20" y="82" width="500" height="368" fill="url(#t15-planks)"/>
+  <rect x="20" y="82" width="500" height="368" fill="url(#t15-light)"/>
+  <path d="M50 450V351A225 225 0 0 1 490 351V450Z" fill="#fff" fill-opacity=".05"/>
+  <rect x="188.5" y="257" width="163" height="193" fill="url(#t15-paint)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="4" stroke-linecap="round">
+   <rect x="188.5" y="257" width="163" height="193"/>
+   <path d="M210 257A60 60 0 0 1 330 257"/>
+   <path d="M210 257A60 60 0 0 0 330 257" stroke-dasharray="10 9"/>
    <path d="M50 450V351A225 225 0 0 1 490 351V450"/>
-   <path d="M228 398A42 42 0 0 1 312 398" stroke-dasharray="6 6"/>
-   <line x1="20" y1="450" x2="520" y2="450"/><line x1="20" y1="82" x2="20" y2="450"/><line x1="520" y1="82" x2="520" y2="450"/>
-   <line x1="240" y1="410" x2="300" y2="410" stroke-width="5"/>
+   <path d="M228 398A42 42 0 0 1 312 398"/>
+   <path d="M20 450H520M20 82V450M520 82V450"/>
+   ${[300,330,360].map(y=>`<path d="M188.5 ${y}h-10M351.5 ${y}h10"/>`).join('')}
   </g>
-  <circle cx="270" cy="398" r="34" fill="url(#hg)"/>
-  <circle cx="270" cy="398" r="9" fill="none" stroke="#ff7a1a" stroke-width="4"/>`;
+  <rect x="20" y="450" width="500" height="20" fill="#0c131b"/>
+  <circle cx="270" cy="398" r="46" fill="url(#t15-glow)"/>
+  <rect x="238" y="406" width="64" height="7" rx="2" fill="#f4f7fa" filter="url(#t15-sh)"/>
+  <line x1="270" y1="406" x2="270" y2="399" stroke="#f4f7fa" stroke-width="3"/>
+  <circle cx="270" cy="397" r="10" fill="none" stroke="#ff7a1a" stroke-width="4"/>
+  <path d="M261 400l3 9M270 401v9M279 400l-3 9" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/>`;
   const C=2*Math.PI*26;let pills='';
   for(let p=1;p<=15;p++){const[x,y]=P[p];const r=res[p];const has=r&&r.a>0;const v=has?pct(r.m,r.a):0;const on=hl===p;
     const c=on?'#ff7a1a':has?(v>=70?'#2fd27a':v>=40?'#ffa726':'#ff4d4d'):'';
     const lbl=has?(mode==='pct'?v+'%':r.m+'/'+r.a):'';
-    s+=`<g class="pos" data-p="${p}" ${interactive?`tabindex="0" role="button" aria-label="Posición ${p}${has?', '+lbl:''}"`:''} ${hl&&!on?'opacity=".4"':''}>
-     <circle cx="${x}" cy="${y}" r="33" fill="transparent"/>
-     ${c?`<circle cx="${x}" cy="${y}" r="31" fill="${c}" opacity=".18"/>`:''}
-     <circle class="dot" cx="${x}" cy="${y}" r="26" fill="#0f1720" stroke="#2c3a49" stroke-width="6"/>
-     ${c?`<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(on?C:Math.max(C*v/100,.01)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${x} ${y})"/>`:''}
-     <text x="${x}" y="${y+(has&&mode==='pct'?7:10)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="${has&&mode==='pct'?20:28}" fill="#f2f5f8">${has&&mode==='pct'?v+'%':p}</text>
+    s+=`<g class="pos" data-p="${p}" ${interactive?`tabindex="0" role="button" aria-label="Posición ${p}${has?', '+lbl:''}"`:''} ${hl&&!on?'opacity=".45"':''}>
+     <circle cx="${x}" cy="${y}" r="34" fill="transparent"/>
+     ${c?`<circle cx="${x}" cy="${y}" r="34" fill="${c}" opacity=".25"/>`:''}
+     <circle class="dot" cx="${x}" cy="${y}" r="27" fill="url(#t15-btn)" stroke="#e9eef3" stroke-width="2.5" filter="url(#t15-sh)"/>
+     <circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="6"/>
+     ${c?`<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(on?2*Math.PI*22:Math.max(2*Math.PI*22*v/100,.01)).toFixed(1)} 200" transform="rotate(-90 ${x} ${y})"/>`:''}
+     <text x="${x}" y="${y+(has&&mode==='pct'?6:9)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="${has&&mode==='pct'?18:25}" fill="#fff">${has&&mode==='pct'?v+'%':p}</text>
     </g>`;
-    if(has&&!hl)pills+=`<g pointer-events="none"><rect x="${x+4}" y="${y-48}" width="${mode==='pct'?30:50}" height="22" rx="11" fill="${mode==='pct'?'#243142':c}"/><text x="${x+4+(mode==='pct'?15:25)}" y="${y-31.5}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="17" fill="${mode==='pct'?'#f2f5f8':'#0e151d'}">${mode==='pct'?p:lbl}</text></g>`}
+    if(has&&!hl)pills+=`<g pointer-events="none"><rect x="${x+4}" y="${y-50}" width="${mode==='pct'?30:50}" height="22" rx="11" fill="${mode==='pct'?'#0e151d':c}" stroke="#fff" stroke-opacity=".25"/><text x="${x+4+(mode==='pct'?15:25)}" y="${y-33.5}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="17" fill="${mode==='pct'?'#f2f5f8':'#0e151d'}">${mode==='pct'?p:lbl}</text></g>`}
   return s+pills+'</svg>'}
 
 function zones(a){return `<div class="big"><div class="num" style="color:${a.t.a?col(pct(a.t.m,a.t.a)):'var(--mute)'}">${a.t.a?pct(a.t.m,a.t.a)+'%':'–'}</div><span>${a.t.m} de ${a.t.a} canastas</span></div>`+
