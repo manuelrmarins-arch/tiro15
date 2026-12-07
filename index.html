@@ -219,6 +219,8 @@ select.in{font:inherit;font-size:17px;min-height:50px;border-radius:10px;border:
 .pnb{background:transparent;text-align:left;padding:4px 2px;min-height:48px;border-radius:8px;font-weight:600;display:block;width:100%}
 .pnb small{display:block;color:var(--mute);font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .court{background:#0c131b}
+.pbar{margin:0 0 10px}.pbar .lab{margin:0 0 2px;font-weight:600;color:var(--mute);font-size:15px}.pbar .seg{margin:4px 0 0}
+.pbar .seg .edb{flex:0 0 48px}
 </style>
 </head>
 <body>
@@ -241,6 +243,7 @@ select.in{font:inherit;font-size:17px;min-height:50px;border-radius:10px;border:
 <main>
   <section class="view on" id="v-home"><div id="home"></div></section>
   <section class="view" id="v-train">
+    <div id="pbar-train"></div>
     <div class="court" id="c-train"></div>
     <p class="hint" id="hint">Toca una posición en la cancha para anotar cuántas entraron de 10.</p>
     <div class="card" id="sum-train"></div>

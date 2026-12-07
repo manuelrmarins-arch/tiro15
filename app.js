@@ -6,7 +6,7 @@ const zoneOf=p=>ZONES[Math.floor((p-1)/5)];
 const KEY='tiro15.v1';
 const OPTS={rn:[5,10,15],rs:[5,8,12],rz:['all','0','1','2'],pt:['3-5','5-8','7-10'],pp:['azar','misma','floja'],pc:[0,60,90],voz:[true,false]};
 const DEF={rn:10,rs:8,rz:'all',pt:'3-5',pp:'azar',pc:0,voz:true};
-let S={sessions:[],games:[],days:[],rutina:null,opts:{...DEF},teams:[],teamSel:'',match:null,matches:[],current:{start:Date.now(),shots:{}}};
+let S={profiles:[{id:'p1',name:''}],prof:'p1',pstate:{},sessions:[],games:[],days:[],rutina:null,opts:{...DEF},teams:[],teamSel:'',match:null,matches:[],current:{start:Date.now(),shots:{}}};
 
 /* ---------- Datos ---------- */
 const int=(v,a,b)=>{v=Number(v);return Number.isInteger(v)&&v>=a&&v<=b?v:null};
@@ -25,7 +25,13 @@ function clean(d){d=d&&typeof d==='object'?d:{};
   const teamSel=teams.some(t=>t.id===d.teamSel)?d.teamSel:(teams[0]?teams[0].id:'');
   const match=cleanMatch(d.match);const matches=(Array.isArray(d.matches)?d.matches:[]).map(cleanMatch).filter(m=>m&&m.ev.length);
   for(const m of [match,...matches])if(m&&!m.tid){const t=teams.find(t=>t.name.toLowerCase()===m.team.toLowerCase());if(t)m.tid=t.id}
-  return{sessions,games,days,rutina,opts,teams,teamSel,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
+  const profiles=[];for(const p of (Array.isArray(d.profiles)?d.profiles:[]).slice(0,4)){if(p&&idOk(p.id)&&!profiles.some(x=>x.id===p.id))profiles.push({id:p.id,name:txt(p.name,20)})}
+  if(!profiles.length)profiles.push({id:'p1',name:''});
+  const prof=profiles.some(p=>p.id===d.prof)?d.prof:profiles[0].id;const fix=x=>{x.pid=profiles.some(p=>p.id===x.pid)?x.pid:profiles[0].id};
+  sessions.forEach((x,i)=>{x.pid=(Array.isArray(d.sessions)?d.sessions:[]).find(o=>o&&String(o.id)===x.id)?.pid;fix(x)});
+  games.forEach(x=>{x.pid=(Array.isArray(d.games)?d.games:[]).find(o=>o&&String(o.id)===x.id)?.pid;fix(x)});
+  const pstate={};if(d.pstate&&typeof d.pstate==='object'&&!d._inner)for(const p of profiles){const o=d.pstate[p.id];if(p.id!==prof&&o&&typeof o==='object'){const c=clean({current:o.current,rutina:o.rutina,days:o.days,_inner:1});pstate[p.id]={current:c.current,rutina:c.rutina,days:c.days}}}
+  return{profiles,prof,pstate,sessions,games,days,rutina,opts,teams,teamSel,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
 const txt=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n):'';
 const idOk=v=>typeof v==='string'&&/^[a-z0-9]{1,12}$/.test(v);
 const cleanPlayers=a=>(Array.isArray(a)?a:[]).slice(0,40).map(p=>({id:p&&typeof p.id==='string'&&/^[a-z0-9]{1,12}$/.test(p.id)?p.id:null,name:txt(p&&p.name,24),num:String((p&&p.num)??'').replace(/\D/g,'').slice(0,3),cat:txt(p&&p.cat,20),...(p&&p.off?{off:true}:{})})).filter(p=>p.id&&p.name);
@@ -37,6 +43,9 @@ const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 const $=id=>document.getElementById(id);
+const MS=()=>S.sessions.filter(s=>s.pid===S.prof),MG=()=>S.games.filter(g=>g.pid===S.prof);
+const profName=p=>p.name||'Jugador '+(S.profiles.indexOf(p)+1);
+const curProf=()=>S.profiles.find(p=>p.id===S.prof)||S.profiles[0];
 const pct=(m,a)=>a?Math.round(100*m/a):0;
 const col=p=>p>=70?'var(--ok)':p>=40?'var(--mid)':'var(--low)';
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -91,23 +100,37 @@ function zones(a){return `<div class="big"><div class="num" style="color:${a.t.a
 const fmtDate=t=>{const d=new Date(t);return d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})+' · '+d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})};
 
 /* ---------- Entrenar ---------- */
-function renderTrain(){const sh=S.current.shots;const a=agg([sh]);const res={};for(const k in sh)res[k]={m:sh[k],a:10};
+function renderTrain(){$('pbar-train').innerHTML=profBar();const sh=S.current.shots;const a=agg([sh]);const res={};for(const k in sh)res[k]={m:sh[k],a:10};
   $('c-train').innerHTML=court(res,'frac',true);const n=Object.keys(sh).length;
   if(cur==='train')$('hdr').textContent=n?`${n} de 15 posiciones`:'Sesión nueva';
   $('sum-train').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Esta sesión</h2>`+zones(a);
   $('save').disabled=!n;$('reset').disabled=!n;
   $('hint').textContent=n===15?'¡Completaste las 15 posiciones! Toca Guardar sesión.':'Toca una posición en la cancha para anotar cuántas entraron de 10.'}
 
+/* ---------- Perfiles ---------- */
+function profBar(label){return `<div class="pbar"><div class="lab">${label||'¿Quién entrena?'}</div><div class="seg">${S.profiles.map(p=>`<button data-prof="${p.id}" class="${p.id===S.prof?'on':''}" aria-pressed="${p.id===S.prof}">${esc(profName(p))}</button>`).join('')}${S.profiles.length<4?'<button class="ghost" data-addprof>+ Agregar</button>':''}<button class="ghost edb" data-editprof aria-label="Editar perfil" title="Editar perfil">${PEN}</button></div></div>`}
+function switchProf(id){if(id===S.prof||!S.profiles.some(p=>p.id===id))return;S.pstate[S.prof]={current:S.current,rutina:S.rutina,days:S.days};
+  const o=S.pstate[id]||{};delete S.pstate[id];S.prof=id;S.current=o.current||{start:Date.now(),shots:{}};S.rutina=o.rutina||null;S.days=o.days||[];store();render();show(cur);toast(`Ahora entrena: ${profName(curProf())}`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-prof],[data-addprof],[data-editprof]');if(!b)return;
+  if(b.dataset.prof)switchProf(b.dataset.prof);
+  else if(b.hasAttribute('data-addprof')){if(S.profiles.length>=4){toast('Máximo 4 perfiles');return}
+    form('Nuevo perfil',[{k:'name',l:'Nombre o apodo',max:20,ph:'Por ejemplo: Mateo'}],v=>{const p={id:uid(),name:txt(v.name,20)};S.profiles.push(p);switchProf(p.id)})}
+  else{const p=curProf();form('Editar perfil',[{k:'name',l:'Nombre o apodo',v:p.name,max:20,ph:'Por ejemplo: Mateo'}],v=>{p.name=txt(v.name,20);store();render();show(cur)},
+    S.profiles.length>1?'Borrar este perfil':'',()=>ask('¿Borrar perfil?',`Se borran ${esc(profName(p))} y todos sus tiros, retos y rutinas. Los partidos no se tocan.`,'Borrar perfil',()=>{
+      const id=p.id;S.sessions=S.sessions.filter(x=>x.pid!==id);S.games=S.games.filter(x=>x.pid!==id);delete S.pstate[id];S.profiles=S.profiles.filter(x=>x.id!==id);
+      const n=S.profiles[0];const o=S.pstate[n.id]||{};delete S.pstate[n.id];S.prof=n.id;S.current=o.current||{start:Date.now(),shots:{}};S.rutina=o.rutina||null;S.days=o.days||[];store();render();show(cur);toast('Perfil borrado')}))}});
+
 /* ---------- Inicio ---------- */
 const ICO={ball:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>',
  timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4M12 2v3"/></svg>',
  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16l4-5 3 3 5-7"/></svg>',
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>'};
-function renderHome(){const a=agg(S.sessions.map(s=>s.shots)).t;const R=S.rutina&&S.rutina.day===today()?S.rutina:null;const st=streak();
-  const n=S.sessions.length+S.games.length+S.matches.length;const live=S.match;
+function renderHome(){const a=agg(MS().map(s=>s.shots)).t;const R=S.rutina&&S.rutina.day===today()?S.rutina:null;const st=streak();
+  const n=MS().length+MG().length+S.matches.length;const live=S.match;
   const tile=(go,ic,t,sub,val)=>`<button class="tile" data-go="${go}"><span class="ic">${ICO[ic]}</span><span><b>${t}</b><small>${sub}</small></span><span class="val">${val||''}</span></button>`;
   $('home').innerHTML=`<img class="home-logo" src="logo.jpg" alt="Tiro 15" width="480" height="501">
-  <button class="pri go" data-go="match">${live?`Seguir partido · ${mscore(live).a}–${mscore(live).b}`:'Empezar partido'}</button>
+  ${profBar()}
+  <button class="pri go" data-go="match" style="margin-top:12px">${live?`Seguir partido · ${mscore(live).a}–${mscore(live).b}`:'Empezar partido'}</button>
   ${tile('train','ball','Práctica de tiros','15 posiciones · 10 tiros en cada una',Object.keys(S.current.shots).length?Object.keys(S.current.shots).length+'/15':'')}
   ${tile('play','timer','Retos de entrenamiento',R&&R.done?'Rutina de hoy completa':'Rutina del día, contra reloj y bajo presión',st?st+(st===1?' día':' días'):'')}
   ${tile('stats','chart','Estadísticas','Rendimiento por posición, zona y jugador',a.a?pct(a.m,a.a)+'%':'')}
@@ -116,8 +139,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 
 /* ---------- Retos ---------- */
 function streak(){const set=new Set(S.days);const d=new Date();if(!set.has(dkey(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
-function weakest(){const a=agg(S.sessions.map(s=>s.shots)).pos;return ALL.filter(p=>a[p].a).sort((x,y)=>pct(a[x].m,a[x].a)-pct(a[y].m,a[y].a))}
-function makeRutina(){const a=agg(S.sessions.map(s=>s.shots)).pos;const pick=weakest().slice(0,3);
+function weakest(){const a=agg(MS().map(s=>s.shots)).pos;return ALL.filter(p=>a[p].a).sort((x,y)=>pct(a[x].m,a[x].a)-pct(a[y].m,a[y].a))}
+function makeRutina(){const a=agg(MS().map(s=>s.shots)).pos;const pick=weakest().slice(0,3);
   const untried=ALL.filter(p=>!a[p].a).sort(()=>Math.random()-.5);
   while(pick.length<3&&untried.length)pick.push(untried.pop());
   const rest=ALL.filter(p=>!pick.includes(p));pick.push(rnd(rest));
@@ -125,10 +148,10 @@ function makeRutina(){const a=agg(S.sessions.map(s=>s.shots)).pos;const pick=wea
 function getRutina(){if(!S.rutina||S.rutina.day!==today()){S.rutina={day:today(),done:false,items:makeRutina()};store()}return S.rutina}
 function seg(k,vals,labels){return `<div class="seg" role="group">${vals.map((v,i)=>`<button data-k="${k}" data-v="${String(v)}" class="${S.opts[k]===v?'on':''}" aria-pressed="${S.opts[k]===v}">${labels[i]}</button>`).join('')}</div>`}
 function renderPlay(){const R=getRutina();const st=streak();const hecho=R.items.filter(x=>x.res!==null).length;
-  const rel=S.games.filter(g=>g.type==='reloj');const best=rel.length?rel.reduce((b,g)=>pct(g.made,g.n)>pct(b.made,b.n)?g:b):null;
-  const pre=S.games.filter(g=>g.type==='presion');const wins=pre.filter(g=>g.win).length;
+  const rel=MG().filter(g=>g.type==='reloj');const best=rel.length?rel.reduce((b,g)=>pct(g.made,g.n)>pct(b.made,b.n)?g:b):null;
+  const pre=MG().filter(g=>g.type==='presion');const wins=pre.filter(g=>g.win).length;
   let ws=0;for(const g of [...pre].sort((a,b)=>b.date-a.date)){if(g.win)ws++;else break}
-  $('play').innerHTML=`
+  $('play').innerHTML=profBar()+`
   <div class="card mode" style="margin-top:0"><h2>Rutina del día${st?`<span class="badge">Racha: ${st} ${st===1?'día':'días'}</span>`:''}</h2>
    <p>${R.done?'¡Rutina de hoy completa! Vuelve mañana para seguir la racha.':`4 posiciones elegidas según lo que más te cuesta. Tira 10 en cada una y supera la meta. Llevas ${hecho} de 4.`}</p>
    ${R.items.map((x,i)=>{const Z=zoneOf(x.p);const ok=x.res!==null&&x.res>=x.goal;return `<button class="ritem" data-ri="${i}" ${R.done?'disabled style="opacity:1"':''}><span class="num">${x.p}</span><span>${Z.l}<small>Meta: ${x.goal} de 10</small></span><span class="res" style="color:${x.res===null?'var(--mute)':ok?'var(--ok)':'var(--low)'}">${x.res===null?'Anotar':x.res+'/10'+(ok?' ✓':'')}</span></button>`}).join('')}
@@ -159,7 +182,7 @@ $('play').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   else if(b.dataset.start==='reloj')startReloj();
   else if(b.dataset.start==='presion')startPresion()});
 function checkRutina(){const R=S.rutina;if(R.done||R.items.some(x=>x.res===null))return;R.done=true;
-  S.sessions.push({id:String(Date.now()),date:Date.now(),type:'rutina',shots:Object.fromEntries(R.items.map(x=>[x.p,x.res]))});
+  S.sessions.push({id:String(Date.now()),pid:S.prof,date:Date.now(),type:'rutina',shots:Object.fromEntries(R.items.map(x=>[x.p,x.res]))});
   if(!S.days.includes(R.day))S.days.push(R.day);
   const ok=R.items.filter(x=>x.res>=x.goal).length;setTimeout(()=>toast(`¡Rutina completa! Metas cumplidas: ${ok} de 4`),1900);renderHist();renderStats()}
 
@@ -198,7 +221,7 @@ function presionMark(ok){if(!G||G.phase!=='play')return;G.shots.push([G.p,ok]);c
 function finish(){const made=G.shots.filter(x=>x[1]).length;const g={id:String(Date.now()),date:Date.now(),type:G.type,shots:G.shots,made,n:G.shots.length,secs:G.secs};
   if(G.type==='presion'){g.target=G.target;g.total=G.total;g.win=made>=G.target;g.why=g.win?'':G.why||''}
   G.phase='end';G.result=g;try{WL&&WL.release();WL=null}catch(e){}
-  if(g.n){S.games.push(g);store();renderHist();renderStats()}
+  if(g.n){g.pid=S.prof;S.games.push(g);store();renderHist();renderStats()}
   if(G.type==='presion'){if(g.win){say('¡Ganaste!');beep(784,.15);setTimeout(()=>beep(1047,.4),180)}else{say('Perdiste. ¡Otra vez!');beep(200,.8)}}
   else{say(`Terminaste. ${made} de ${g.n}.`);beep(1047,.4)}
   draw()}
@@ -391,7 +414,7 @@ $('stats').addEventListener('click',e=>{const b=e.target.closest('button[data-sf
 $('stats').addEventListener('change',e=>{if(e.target.id==='evo'){MV.evo=e.target.value;renderStats()}});
 
 /* ---------- Historial y estadísticas ---------- */
-function renderHist(){const L=[...S.sessions.map(s=>({k:'s',d:s.date,s})),...S.games.map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m}))].sort((a,b)=>b.d-a.d);
+function renderHist(){const L=[...MS().map(s=>({k:'s',d:s.date,s})),...MG().map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m}))].sort((a,b)=>b.d-a.d);
   if(!L.length){$('hist').innerHTML=`<li class="empty" style="border:0;background:none"><div class="num">Todavía no hay sesiones</div>Cuando guardes un entrenamiento o juegues un reto, aparece aquí.</li>`;return}
   $('hist').innerHTML=L.map(x=>{
     if(x.k==='m'){const m=x.m,sc=mscore(m);const w=sc.a>sc.b,l=sc.a<sc.b;const top=Object.entries(pstat(m)).sort((a,b)=>b[1].pts-a[1].pts)[0];
@@ -406,8 +429,8 @@ function renderHist(){const L=[...S.sessions.map(s=>({k:'s',d:s.date,s})),...S.g
     return `<li data-id="${g.id}"><button class="head" aria-expanded="false"><span><b>${g.type==='presion'?'Tiro bajo presión':'Reto contra reloj'}</b> · ${fmtDate(g.date)}</span>${big}<small>${sub}</small></button>
       <div class="body"><div class="court">${court(shotRes(g.shots),'frac',false)}</div><div class="btns"><button class="ghost del">Borrar</button></div></div></li>`}).join('')}
 
-function renderStats(){const L=S.sessions;
-  if(!L.length&&!S.games.length&&!S.matches.length){$('stats').innerHTML=`<div class="empty"><div class="num">Sin datos todavía</div>Guarda tu primera sesión para ver tus porcentajes.</div>`;return}
+function renderStats(){const L=MS(),GM=MG();
+  if(!L.length&&!GM.length&&!S.matches.length&&S.profiles.length<2){$('stats').innerHTML=`<div class="empty"><div class="num">Sin datos todavía</div>Guarda tu primera sesión para ver tus porcentajes.</div>`;return}
   let h='';
   if(L.length){const a=agg(L.map(s=>s.shots));const res=a.pos;
     const ranked=ALL.filter(p=>res[p].a).sort((x,y)=>pct(res[y].m,res[y].a)-pct(res[x].m,res[x].a));
@@ -421,12 +444,13 @@ function renderStats(){const L=S.sessions;
     <span>Para practicar más</span><b>${lo} · ${pct(res[lo].m,res[lo].a)}%</b>
     ${best?`<span>Mejor sesión (5+ posiciones)</span><b>${best.v}%</b>`:''}
     ${S.days.length?`<span>Rutinas completas</span><b>${S.days.length}</b><span>Racha actual</span><b>${streak()} ${streak()===1?'día':'días'}</b>`:''}</div></div>`}
-  const rel=S.games.filter(g=>g.type==='reloj'),pre=S.games.filter(g=>g.type==='presion');
-  if(S.games.length){const rm=rel.reduce((s,g)=>s+g.made,0),rn=rel.reduce((s,g)=>s+g.n,0);
+  const rel=GM.filter(g=>g.type==='reloj'),pre=GM.filter(g=>g.type==='presion');
+  if(GM.length){const rm=rel.reduce((s,g)=>s+g.made,0),rn=rel.reduce((s,g)=>s+g.n,0);
     h+=`<div class="card"><h2 style="font-size:24px">Retos</h2><div class="kv">
     ${rel.length?`<span>Contra reloj: retos jugados</span><b>${rel.length}</b><span>Contra reloj: acierto</span><b>${pct(rm,rn)}% · ${rm}/${rn}</b>`:''}
     ${pre.length?`<span>Bajo presión: partidos</span><b>${pre.length}</b><span>Bajo presión: ganados</span><b>${pre.filter(g=>g.win).length} (${pct(pre.filter(g=>g.win).length,pre.length)}%)</b>`:''}</div></div>`}
-  if(S.matches.length)h=matchStats()+(L.length||S.games.length?'<h2 style="font-size:28px;margin:22px 4px 10px">Tiros de práctica</h2>':'')+h;
+  h=`<h2 style="font-size:28px;margin:${S.matches.length?22:6}px 4px 8px">Tiros de práctica</h2>${profBar('¿De quién?')}`+(L.length||GM.length?h:`<p class="hint">${esc(profName(curProf()))} todavía no tiene tiros guardados.</p>`);
+  if(S.matches.length)h=matchStats()+h;
   $('stats').innerHTML=h}
 
 function render(){renderHome();renderTrain();renderPlay();renderMatch();renderHist();renderStats()}
@@ -466,7 +490,7 @@ function ask(title,text,yes,fn){SH=null;$('panel').innerHTML=`<h2>${title}</h2><
   $('sheet').classList.add('on');$('panel').querySelector('[data-yes]').onclick=()=>{$('sheet').classList.remove('on');fn()};$('panel').querySelector('[data-no]').onclick=()=>$('sheet').classList.remove('on')}
 
 $('save').onclick=()=>{const n=Object.keys(S.current.shots).length;if(!n)return;
-  const go=()=>{S.sessions.push({id:String(Date.now()),date:Date.now(),shots:{...S.current.shots}});S.current={start:Date.now(),shots:{}};store();render();show('hist');toast('Sesión guardada')};
+  const go=()=>{S.sessions.push({id:String(Date.now()),pid:S.prof,date:Date.now(),shots:{...S.current.shots}});S.current={start:Date.now(),shots:{}};store();render();show('hist');toast('Sesión guardada')};
   n<15?ask('¿Guardar ahora?',`Anotaste ${n} de 15 posiciones. Puedes guardar igual.`,'Guardar',go):go()};
 $('reset').onclick=()=>ask('¿Empezar de nuevo?','Se borran los tiros de esta sesión que todavía no guardaste.','Borrar y empezar',()=>{S.current={start:Date.now(),shots:{}};store();renderTrain()});
 
@@ -476,12 +500,12 @@ $('hist').addEventListener('click',e=>{const sb=e.target.closest('button[data-sh
 
 $('exp').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Datos copiados')}catch(e){$('impBox').hidden=false;$('impTxt').value=t;$('impTxt').select();toast('Copia el texto de abajo')}};
 $('clr').addEventListener('click',e=>{const b=e.target.closest('button[data-clr]');if(!b)return;const k=b.dataset.clr;
-  const nm=S.matches.length,nt=S.sessions.length+S.games.length;
-  const what=k==='m'?`${nm} ${nm===1?'partido':'partidos'}`:k==='t'?`${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'}, la racha y la rutina de hoy`:`${nm} ${nm===1?'partido':'partidos'} y ${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'}, la racha y la rutina de hoy`;
+  const nm=S.matches.length,nt=MS().length+MG().length;
+  const what=k==='m'?`${nm} ${nm===1?'partido':'partidos'}`:k==='t'?`${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'} de ${esc(profName(curProf()))}, su racha y su rutina de hoy`:`${nm} ${nm===1?'partido':'partidos'} y ${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'} de ${esc(profName(curProf()))}`;
   if((k==='m'&&!nm)||(k==='t'&&!nt&&!S.days.length)||(k==='all'&&!nm&&!nt&&!S.days.length)){toast('No hay nada que borrar');return}
   ask('¿Borrar historial?',`Se van a borrar ${what}. Los equipos y jugadores se mantienen. Esto no se puede deshacer: si quieres guardar algo, antes toca "Copiar mis datos".`,'Borrar',()=>{
     if(k!=='t'){S.matches=[];MV.done=null}
-    if(k!=='m'){S.sessions=[];S.games=[];S.days=[];S.rutina=null}
+    if(k!=='m'){S.sessions=S.sessions.filter(x=>x.pid!==S.prof);S.games=S.games.filter(x=>x.pid!==S.prof);S.days=[];S.rutina=null}
     store();render();toast('Historial borrado')})});
 $('impShow').onclick=()=>{$('impBox').hidden=!$('impBox').hidden};
 $('imp').onclick=()=>{let d;try{d=clean(JSON.parse($('impTxt').value))}catch(e){toast('Ese texto no es una copia válida');return}
@@ -490,7 +514,7 @@ $('imp').onclick=()=>{let d;try{d=clean(JSON.parse($('impTxt').value))}catch(e){
 let cur='home';
 const HDR={home:'Inicio',play:'Retos',match:'Partido',stats:'Tus porcentajes'};
 function show(v){cur=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='hist'?'stats':v)));
-  if(v==='train')renderTrain();else if(v==='hist'){const n=S.sessions.length+S.games.length+S.matches.length;$('hdr').textContent=n+(n===1?' registro':' registros')}else{if(v==='home')renderHome();if(v==='play')renderPlay();if(v==='match')renderMatch();$('hdr').textContent=HDR[v]}window.scrollTo(0,0)}
+  if(v==='train')renderTrain();else if(v==='hist'){const n=MS().length+MG().length+S.matches.length;$('hdr').textContent=n+(n===1?' registro':' registros')}else{if(v==='home')renderHome();if(v==='play')renderPlay();if(v==='match')renderMatch();$('hdr').textContent=HDR[v]}window.scrollTo(0,0)}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
