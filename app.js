@@ -259,14 +259,14 @@ function feedHTML(m,limit,ctrl){const L=[];let a=0,b=0;
 function shareText(m){const sc=mscore(m),st=pstat(m);const res=sc.a>sc.b?'Ganamos':sc.a<sc.b?'Perdimos':'Empate';
   const qs=[1,2,3,4,5].map(q=>{let a=0,b=0;for(const e of m.ev)if(e.q===q)e.s==='a'?a+=e.v:b+=e.v;return a||b||q<=4&&m.ev.some(e=>e.q>q)?`${QS[q-1]} ${a}-${b}`:''}).filter(Boolean).join(' · ');
   return `${m.team} ${sc.a} - ${sc.b} ${m.rival} (${res})\n${mdate(m.start)}\n${qs?'Por cuartos: '+qs+'\n':''}\nPuntos de ${m.team}:\n`+
-    [...m.players].sort((x,y)=>st[y.id].pts-st[x.id].pts).map(p=>{const s=st[p.id];return `${p.name}${p.num!==''?' (#'+p.num+')':''}: ${s.pts} pts${s.pts?` (libres ${s[1]}, dobles ${s[2]}, triples ${s[3]})`:''}`}).join('\n')+'\n\nAnotado con Tiro 15'}
+    m.players.filter(p=>st[p.id].pts>0).sort((x,y)=>st[y.id].pts-st[x.id].pts).map(p=>{const s=st[p.id];return `${p.name}${p.num!==''?' (#'+p.num+')':''}: ${s.pts} pts${s.pts?` (libres ${s[1]}, dobles ${s[2]}, triples ${s[3]})`:''}`}).join('\n')+(m.players.some(p=>st[p.id].pts>0)?'':'Nadie anotó todavía.')+'\n\nAnotado con Tiro 15'}
 function summaryHTML(m,actions){const sc=mscore(m),st=pstat(m);const w=sc.a>sc.b,l=sc.a<sc.b;
   const tot={1:0,2:0,3:0,pts:0};for(const p of m.players)for(const k of [1,2,3,'pts'])tot[k]+=st[p.id][k];
   const qrows=[1,2,3,4,5].map(q=>{let a=0,b=0;for(const e of m.ev)if(e.q===q)e.s==='a'?a+=e.v:b+=e.v;return{q,a,b}}).filter(x=>x.a||x.b||(x.q<=4&&m.ev.some(e=>e.q>x.q)));
   const txt=shareText(m);
   return `<div class="big-sb"><div class="qq">${mdate(m.start)}</div><div class="sbg"><div class="tn">${esc(m.team)}</div><div></div><div class="tn">${esc(m.rival)}</div><div class="num">${sc.a}</div><div class="dash">–</div><div class="num">${sc.b}</div></div><div class="qq" style="color:${w?'#7ddc9c':l?'#ff9b8f':'#cbbfb3'};font-weight:600">${w?'Ganamos':l?'Perdimos':'Empate'}</div></div>
   <div class="card"><h2 style="font-size:24px">Puntos por jugador</h2><div class="scroll"><table class="tbl"><thead><tr><th>Jugador</th><th>Libres</th><th>Dobles</th><th>Triples</th><th>Pts</th></tr></thead><tbody>
-  ${[...m.players].sort((x,y)=>st[y.id].pts-st[x.id].pts).map(p=>{const s=st[p.id];return `<tr><td>${esc(p.name)} <small style="color:var(--mute)">${esc(pnum(p))}</small></td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td><td><b>${s.pts}</b></td></tr>`}).join('')}
+  ${m.players.filter(p=>st[p.id].pts>0).sort((x,y)=>st[y.id].pts-st[x.id].pts).map(p=>{const s=st[p.id];return `<tr><td>${esc(p.name)} <small style="color:var(--mute)">${esc(pnum(p))}</small></td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td><td><b>${s.pts}</b></td></tr>`}).join('')}
   </tbody><tfoot><tr><td>Equipo</td><td>${tot[1]}</td><td>${tot[2]}</td><td>${tot[3]}</td><td>${tot.pts}</td></tr></tfoot></table></div></div>
   ${qrows.length?`<div class="card"><h2 style="font-size:24px">Por cuartos</h2><table class="tbl"><thead><tr><th>Cuarto</th><th>${esc(m.team)}</th><th>${esc(m.rival)}</th></tr></thead><tbody>${qrows.map(x=>`<tr><td>${QL[x.q-1]}</td><td>${x.a}</td><td>${x.b}</td></tr>`).join('')}</tbody></table></div>`:''}
   <div class="btns"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button data-share="${esc(m.id)}" style="flex:1">Compartir o copiar</button></div>
