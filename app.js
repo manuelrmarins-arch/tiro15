@@ -292,7 +292,8 @@ function summaryHTML(m,actions){const sc=mscore(m),st=pstat(m);const w=sc.a>sc.b
   ${m.players.filter(p=>st[p.id].pts>0).sort((x,y)=>st[y.id].pts-st[x.id].pts).map(p=>{const s=st[p.id];return `<tr><td>${esc(p.name)} <small style="color:var(--mute)">${esc(pnum(p))}</small></td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td><td><b>${s.pts}</b></td></tr>`}).join('')}
   </tbody><tfoot><tr><td>Equipo</td><td>${tot[1]}</td><td>${tot[2]}</td><td>${tot[3]}</td><td>${tot.pts}</td></tr></tfoot></table></div></div>
   ${qrows.length?`<div class="card"><h2 style="font-size:24px">Por cuartos</h2><table class="tbl"><thead><tr><th>Cuarto</th><th>${esc(m.team)}</th><th>${esc(m.rival)}</th></tr></thead><tbody>${qrows.map(x=>`<tr><td>${QL[x.q-1]}</td><td>${x.a}</td><td>${x.b}</td></tr>`).join('')}</tbody></table></div>`:''}
-  <div class="btns"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button data-share="${esc(m.id)}" style="flex:1">Compartir o copiar</button></div>
+  <div class="btns"><button class="pri" data-planilla="${esc(m.id)}">Planilla para WhatsApp</button></div>
+  <div class="btns"><a class="btn" style="background:#243142" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar como texto</a><button data-share="${esc(m.id)}" style="flex:1">Copiar texto</button></div>
   ${actions||''}`}
 function renderMatch(){const M=S.match;let h='';
   if(M){const sc=mscore(M),st=pstat(M);
@@ -412,6 +413,74 @@ function matchStats(){const GR=matchGroups();let k=MV.sf||'';if(k!=='all'&&!GR.s
   return h}
 $('stats').addEventListener('click',e=>{const b=e.target.closest('button[data-sf]');if(b){MV.sf=b.dataset.sf;renderStats()}});
 $('stats').addEventListener('change',e=>{if(e.target.id==='evo'){MV.evo=e.target.value;renderStats()}});
+
+
+/* ---------- Planilla como imagen ---------- */
+const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;setTimeout(()=>r(null),3000)});
+async function planilla(m){try{await document.fonts.ready}catch(e){}
+  const sc=mscore(m),st=pstat(m);const ps=m.players.filter(p=>st[p.id].pts>0).sort((x,y)=>st[y.id].pts-st[x.id].pts||x.name.localeCompare(y.name));
+  const qs=[1,2,3,4,5].map(q=>{let a=0,b=0;for(const e of m.ev)if(e.q===q)e.s==='a'?a+=e.v:b+=e.v;return{q,a,b}}).filter(x=>x.a||x.b||(x.q<=4&&m.ev.some(e=>e.q>x.q)));
+  const W=1080,P=48,RH=64,head=520,qh=qs.length?140:0,tab=110+Math.max(1,ps.length)*RH+76,riv=150,foot=110,H=head+qh+tab+riv+foot;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const F=(w,sz,cond=true)=>`${w} ${sz}px ${cond?'"Barlow Condensed","Arial Narrow"':'Barlow,Arial'},sans-serif`;
+  const T=(t,x,y,o={})=>{g.font=F(o.w||700,o.s||30,o.c!==false);g.fillStyle=o.col||'#f2f5f8';g.textAlign=o.al||'left';g.textBaseline='alphabetic';let s=String(t);
+    if(o.max){while(g.measureText(s).width>o.max&&s.length>1)s=s.slice(0,-1);if(s!==String(t))s=s.slice(0,-1)+'…'}g.fillText(s,x,y)};
+  const R=(x,y,w,h,r,col)=>{g.fillStyle=col;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()};
+  g.fillStyle='#131c25';g.fillRect(0,0,W,H);
+  const gr=g.createLinearGradient(0,0,0,head);gr.addColorStop(0,'#0b1118');gr.addColorStop(1,'#131c25');g.fillStyle=gr;g.fillRect(0,0,W,head);
+  g.fillStyle='#ff7a1a';g.fillRect(0,0,W,8);
+  const logo=await loadImg('icon-192.png');if(logo)g.drawImage(logo,P,36,104,104);
+  T('PLANILLA OFICIAL DE JUEGO',W/2+50,100,{s:60,w:800,al:'center'});
+  const cats=[...new Set(m.players.map(p=>p.cat).filter(Boolean))];
+  T([m.team,cats.length===1?cats[0]:'',QL[Math.max(...m.ev.map(e=>e.q),1)-1]?'Finalizado':''].filter(Boolean).join('  ·  '),W/2+50,146,{s:30,w:600,col:'#93a3b4',c:false,al:'center',max:820});
+  g.fillStyle='#243142';g.fillRect(P,176,W-2*P,2);
+  T('Jugado el '+new Date(m.start).toLocaleDateString('es',{day:'2-digit',month:'2-digit',year:'numeric'}),W/2,226,{s:28,w:400,col:'#93a3b4',c:false,al:'center'});
+  const w=sc.a>sc.b,l=sc.a<sc.b;
+  T(m.team,W/2-210,284,{s:44,w:800,al:'center',max:380});
+  T(m.rival,W/2+210,284,{s:44,w:800,al:'center',max:380,col:'#c9d3de'});
+  T(sc.a,W/2-210,404,{s:120,w:800,al:'center',col:w?'#ffb347':'#f2f5f8'});
+  T('–',W/2,384,{s:70,w:800,al:'center',col:'#6b7a8a'});
+  T(sc.b,W/2+210,404,{s:120,w:800,al:'center',col:l?'#ffb347':'#9fb0c2'});
+  T(w?`Ganó ${m.team} por ${sc.a-sc.b} ${sc.a-sc.b===1?'punto':'puntos'}`:l?`Ganó ${m.rival} por ${sc.b-sc.a} ${sc.b-sc.a===1?'punto':'puntos'}`:'Empate',W/2,468,{s:38,w:700,al:'center',col:'#ff7a1a',max:W-2*P});
+  let y=head;
+  if(qs.length){const bw=(W-2*P-(qs.length-1)*14)/qs.length;qs.forEach((x,i)=>{const bx=P+i*(bw+14);R(bx,y,bw,108,16,'#1b2633');T(x.q<=4?x.q+'.º cuarto':'Prórroga',bx+bw/2,y+38,{s:26,w:600,col:'#93a3b4',al:'center'});T(`${x.a} – ${x.b}`,bx+bw/2,y+88,{s:44,w:800,al:'center'})});y+=qh}
+  // tabla del equipo
+  g.fillStyle='#ff7a1a';g.fillRect(P,y+8,8,44);T(m.team,P+24,y+46,{s:44,w:800,max:600});T('Puntos por jugador',W-P,y+46,{s:26,w:600,col:'#93a3b4',al:'right'});
+  y+=76;const cx={n:P+46,name:P+110,pts:W-P-330,tl:W-P-220,t2:W-P-110,t3:W-P};
+  g.fillStyle='#243142';g.fillRect(P,y+34,W-2*P,2);
+  T('#',cx.n,y+24,{s:24,w:700,col:'#93a3b4',al:'center'});T('JUGADOR',cx.name,y+24,{s:24,w:700,col:'#93a3b4'});
+  [['PTS','pts'],['LIBRES','tl'],['DOBLES','t2'],['TRIPLES','t3']].forEach(([h,k])=>T(h,cx[k],y+24,{s:24,w:700,col:'#93a3b4',al:'right'}));
+  y+=40;const top=ps[0]&&st[ps[0].id].pts;
+  if(!ps.length){T('Nadie anotó en este partido.',P+20,y+42,{s:30,w:400,c:false,col:'#93a3b4'});y+=RH}
+  ps.forEach((p,i)=>{const s=st[p.id];if(i%2===0)R(P,y,W-2*P,RH,10,'#18222d');
+    T(p.num||'–',cx.n,y+43,{s:30,w:700,col:'#93a3b4',al:'center'});
+    const star=s.pts===top;T((star?'★ ':'')+p.name,cx.name,y+43,{s:34,w:700,col:star?'#ffb347':'#f2f5f8',max:cx.pts-cx.name-80});
+    T(s.pts,cx.pts,y+45,{s:40,w:800,al:'right',col:'#ff7a1a'});T(s[1],cx.tl,y+43,{s:32,w:600,al:'right'});T(s[2],cx.t2,y+43,{s:32,w:600,al:'right'});T(s[3],cx.t3,y+43,{s:32,w:600,al:'right'});y+=RH});
+  const tot={1:0,2:0,3:0,pts:0};for(const p of m.players)for(const k of [1,2,3,'pts'])tot[k]+=st[p.id][k];
+  g.fillStyle='#ff7a1a';g.fillRect(P,y+6,W-2*P,2);
+  T('TOTALES',cx.name,y+52,{s:32,w:800});T(tot.pts,cx.pts,y+54,{s:42,w:800,al:'right',col:'#ff7a1a'});T(tot[1],cx.tl,y+52,{s:32,w:700,al:'right'});T(tot[2],cx.t2,y+52,{s:32,w:700,al:'right'});T(tot[3],cx.t3,y+52,{s:32,w:700,al:'right'});
+  y+=76+24;
+  // rival
+  R(P,y,W-2*P,112,16,'#1b2633');g.fillStyle='#6b7a8a';g.fillRect(P,y,8,112);
+  T(m.rival,P+28,y+50,{s:40,w:800,max:600});T('Rival · solo total',P+28,y+88,{s:24,w:400,c:false,col:'#93a3b4'});
+  T(sc.b+' pts',W-P-24,y+72,{s:52,w:800,al:'right',col:'#9fb0c2'});
+  y+=112+38;
+  T('★ máximo anotador   ·   Libres = 1 punto, dobles = 2, triples = 3 (canastas anotadas)',W/2,y,{s:22,w:400,c:false,col:'#6b7a8a',al:'center'});
+  T('Anotado con Tiro 15',W/2,y+44,{s:28,w:700,col:'#ff7a1a',al:'center'});
+  return c}
+async function openPlanilla(id){const m=S.matches.find(x=>x.id===id)||(S.match&&S.match.id===id?S.match:null);if(!m)return;toast('Preparando planilla…');
+  const c=await planilla(m);const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){toast('No se pudo crear la imagen');return}
+  const sc=mscore(m);const fname=`planilla-${m.team}-vs-${m.rival}.png`.toLowerCase().replace(/[^a-z0-9.-]+/g,'-');
+  const file=new File([blob],fname,{type:'image/png'});const url=URL.createObjectURL(blob);SH=null;
+  const canFile=!!(navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]})}catch(e){return false}})());
+  $('panel').innerHTML=`<h2>Planilla del partido</h2><p>${canFile?'Toca Compartir y elige WhatsApp.':'Descarga la imagen y envíala por WhatsApp. También puedes mantener el dedo sobre la imagen para guardarla.'}</p>
+   <img src="${url}" alt="Planilla del partido" style="width:100%;border-radius:12px;border:1px solid #243142;display:block">
+   <div class="btns">${canFile?'<button class="pri" data-pshare>Compartir</button>':''}<a class="btn" style="background:#243142" href="${url}" download="${fname}">Descargar imagen</a></div>
+   <div class="btns"><button data-pclose style="flex:1">Cerrar</button></div>`;
+  $('sheet').classList.add('on');const P=$('panel');
+  P.querySelector('[data-pclose]').onclick=()=>{$('sheet').classList.remove('on');setTimeout(()=>URL.revokeObjectURL(url),1000)};
+  const sb=P.querySelector('[data-pshare]');if(sb)sb.onclick=async()=>{try{await navigator.share({files:[file],title:'Planilla del partido',text:`${m.team} ${sc.a} - ${sc.b} ${m.rival}`})}catch(e){if(e&&e.name!=='AbortError')toast('No se pudo compartir; usa Descargar')}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-planilla]');if(b){e.preventDefault();e.stopPropagation();openPlanilla(b.dataset.planilla)}},true);
 
 /* ---------- Historial y estadísticas ---------- */
 function renderHist(){const L=[...MS().map(s=>({k:'s',d:s.date,s})),...MG().map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m}))].sort((a,b)=>b.d-a.d);
