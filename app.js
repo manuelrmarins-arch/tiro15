@@ -6,7 +6,7 @@ const zoneOf=p=>ZONES[Math.floor((p-1)/5)];
 const KEY='tiro15.v1';
 const OPTS={rn:[5,10,15],rs:[5,8,12],rz:['all','0','1','2'],pt:['3-5','5-8','7-10'],pp:['azar','misma','floja'],pc:[0,60,90],voz:[true,false]};
 const DEF={rn:10,rs:8,rz:'all',pt:'3-5',pp:'azar',pc:0,voz:true};
-let S={profiles:[{id:'p1',name:''}],prof:'p1',pstate:{},sessions:[],games:[],days:[],rutina:null,opts:{...DEF},teams:[],teamSel:'',match:null,matches:[],current:{start:Date.now(),shots:{}}};
+let S={profiles:[{id:'p1',name:''}],prof:'p1',pstate:{},sessions:[],games:[],days:[],rutina:null,opts:{...DEF},teams:[],teamSel:'',match:null,matches:[],retos:[],retoOld:{},current:{start:Date.now(),shots:{}}};
 
 /* ---------- Datos ---------- */
 const int=(v,a,b)=>{v=Number(v);return Number.isInteger(v)&&v>=a&&v<=b?v:null};
@@ -30,8 +30,14 @@ function clean(d){d=d&&typeof d==='object'?d:{};
   const prof=profiles.some(p=>p.id===d.prof)?d.prof:profiles[0].id;const fix=x=>{x.pid=profiles.some(p=>p.id===x.pid)?x.pid:profiles[0].id};
   sessions.forEach((x,i)=>{x.pid=(Array.isArray(d.sessions)?d.sessions:[]).find(o=>o&&String(o.id)===x.id)?.pid;fix(x)});
   games.forEach(x=>{x.pid=(Array.isArray(d.games)?d.games:[]).find(o=>o&&String(o.id)===x.id)?.pid;fix(x)});
+  const retos=[],retoOld={};const cut=Date.now()-183*864e5;const pidOk=id=>profiles.some(p=>p.id===id)?id:profiles[0].id;
+  const oldAdd=(pid,k,v)=>{const o=retoOld[pid]=retoOld[pid]||{};const a=o[k]=o[k]||[0,0,0,0];for(let i=0;i<4;i++)a[i]+=v[i]};
+  if(d.retoOld&&typeof d.retoOld==='object')for(const pid in d.retoOld){const o=d.retoOld[pid];if(!profiles.some(p=>p.id===pid)||!o||typeof o!=='object')continue;for(let k=0;k<=15;k++){const v=o[k];if(Array.isArray(v)&&v.length===4&&v.every(x=>int(x,0,1e6)!==null))oldAdd(pid,k,v)}}
+  for(const r of (Array.isArray(d.retos)?d.retos:[]).slice(-3000)){if(!r||typeof r!=='object')continue;const t=int(r.t,1,30),q=int(r.p,0,15),n=int(r.n,1,100),m=int(r.m,0,100),sc=int(r.s,0,999);if(!t||q===null||!n||m===null)continue;
+    const x={id:String(r.id||uid()),pid:pidOk(r.pid),d:Number(r.d)||Date.now(),t,p:q,m,n,ok:!!r.ok,...(r.x?{x:1}:{}),...(sc!==null?{s:sc}:{})};
+    if(x.d<cut)oldAdd(x.pid,x.p,[m,n,1,x.ok?1:0]);else retos.push(x)}
   const pstate={};if(d.pstate&&typeof d.pstate==='object'&&!d._inner)for(const p of profiles){const o=d.pstate[p.id];if(p.id!==prof&&o&&typeof o==='object'){const c=clean({current:o.current,rutina:o.rutina,days:o.days,_inner:1});pstate[p.id]={current:c.current,rutina:c.rutina,days:c.days}}}
-  return{profiles,prof,pstate,sessions,games,days,rutina,opts,teams,teamSel,match,matches,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
+  return{profiles,prof,pstate,sessions,games,days,rutina,opts,teams,teamSel,match,matches,retos,retoOld,current:{start:Number(d.current&&d.current.start)||Date.now(),shots:shotsClean(d.current&&d.current.shots)}}}
 const txt=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n):'';
 const idOk=v=>typeof v==='string'&&/^[a-z0-9]{1,12}$/.test(v);
 const cleanPlayers=a=>(Array.isArray(a)?a:[]).slice(0,40).map(p=>({id:p&&typeof p.id==='string'&&/^[a-z0-9]{1,12}$/.test(p.id)?p.id:null,name:txt(p&&p.name,24),num:String((p&&p.num)??'').replace(/\D/g,'').slice(0,3),cat:txt(p&&p.cat,20),...(p&&p.off?{off:true}:{})})).filter(p=>p.id&&p.name);
@@ -117,7 +123,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-prof],[dat
     form('Nuevo perfil',[{k:'name',l:'Nombre o apodo',max:20,ph:'Por ejemplo: Mateo'}],v=>{const p={id:uid(),name:txt(v.name,20)};S.profiles.push(p);switchProf(p.id)})}
   else{const p=curProf();form('Editar perfil',[{k:'name',l:'Nombre o apodo',v:p.name,max:20,ph:'Por ejemplo: Mateo'}],v=>{p.name=txt(v.name,20);store();render();show(cur)},
     S.profiles.length>1?'Borrar este perfil':'',()=>ask('¿Borrar perfil?',`Se borran ${esc(profName(p))} y todos sus tiros, retos y rutinas. Los partidos no se tocan.`,'Borrar perfil',()=>{
-      const id=p.id;S.sessions=S.sessions.filter(x=>x.pid!==id);S.games=S.games.filter(x=>x.pid!==id);delete S.pstate[id];S.profiles=S.profiles.filter(x=>x.id!==id);
+      const id=p.id;S.sessions=S.sessions.filter(x=>x.pid!==id);S.games=S.games.filter(x=>x.pid!==id);S.retos=S.retos.filter(x=>x.pid!==id);delete S.retoOld[id];delete S.pstate[id];S.profiles=S.profiles.filter(x=>x.id!==id);
       const n=S.profiles[0];const o=S.pstate[n.id]||{};delete S.pstate[n.id];S.prof=n.id;S.current=o.current||{start:Date.now(),shots:{}};S.rutina=o.rutina||null;S.days=o.days||[];store();render();show(cur);toast('Perfil borrado')}))}});
 
 /* ---------- Inicio ---------- */
@@ -151,8 +157,8 @@ function renderPlay(){const R=getRutina();const st=streak();const hecho=R.items.
   const rel=MG().filter(g=>g.type==='reloj');const best=rel.length?rel.reduce((b,g)=>pct(g.made,g.n)>pct(b.made,b.n)?g:b):null;
   const pre=MG().filter(g=>g.type==='presion');const wins=pre.filter(g=>g.win).length;
   let ws=0;for(const g of [...pre].sort((a,b)=>b.date-a.date)){if(g.win)ws++;else break}
-  $('play').innerHTML=profBar()+`
-  <div class="card mode" style="margin-top:0"><h2>Rutina del día${st?`<span class="badge">Racha: ${st} ${st===1?'día':'días'}</span>`:''}</h2>
+  $('play').innerHTML=profBar()+diaCard()+`
+  <div class="card mode"><h2>Rutina del día${st?`<span class="badge">Racha: ${st} ${st===1?'día':'días'}</span>`:''}</h2>
    <p>${R.done?'¡Rutina de hoy completa! Vuelve mañana para seguir la racha.':`4 posiciones elegidas según lo que más te cuesta. Tira 10 en cada una y supera la meta. Llevas ${hecho} de 4.`}</p>
    ${R.items.map((x,i)=>{const Z=zoneOf(x.p);const ok=x.res!==null&&x.res>=x.goal;return `<button class="ritem" data-ri="${i}" ${R.done?'disabled style="opacity:1"':''}><span class="num">${x.p}</span><span>${Z.l}<small>Meta: ${x.goal} de 10</small></span><span class="res" style="color:${x.res===null?'var(--mute)':ok?'var(--ok)':'var(--low)'}">${x.res===null?'Anotar':x.res+'/10'+(ok?' ✓':'')}</span></button>`}).join('')}
   </div>
@@ -179,12 +185,152 @@ $('play').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
     openSheet({p:x.p,had:x.res===null?undefined:x.res,sub:`${zoneOf(x.p).l} · meta: ${x.goal} de 10`,
       onSet:n=>{x.res=n;checkRutina();store();renderPlay();toast(n>=x.goal?'¡Meta cumplida!':`Posición ${x.p}: ${n} de 10`)},
       onClear:()=>{x.res=null;store();renderPlay()}})}
+  else if(b.dataset.dia){const k=b.dataset.dia;if(k==='hoy')startDia(retoHoy());else if(k==='otro'){otroReto();renderPlay()}else if(k==='extra'&&RX)startDia(RX);else if(k==='quitar'){RX=null;renderPlay()}}
   else if(b.dataset.start==='reloj')startReloj();
   else if(b.dataset.start==='presion')startPresion()});
 function checkRutina(){const R=S.rutina;if(R.done||R.items.some(x=>x.res===null))return;R.done=true;
   S.sessions.push({id:String(Date.now()),pid:S.prof,date:Date.now(),type:'rutina',shots:Object.fromEntries(R.items.map(x=>[x.p,x.res]))});
   if(!S.days.includes(R.day))S.days.push(R.day);
   const ok=R.items.filter(x=>x.res>=x.goal).length;setTimeout(()=>toast(`¡Rutina completa! Metas cumplidas: ${ok} de 4`),1900);renderHist();renderStats()}
+
+/* ---------- Reto del día ---------- */
+const wrap=p=>((p-1)%15+15)%15+1;
+function seedRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  let a=h>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const RATE=p=>[.6,.5,.35][Math.floor((p-1)/5)];
+const goalOf=st=>Math.max(1,Math.round(st.reduce((s,x)=>s+x.n*RATE(x.p),0)));
+const MRT=()=>S.retos.filter(r=>r.pid===S.prof);
+const tirosTxt=n=>n+(n===1?' tiro':' tiros');
+function posHist(){const a=agg(MS().map(s=>s.shots)).pos;const ok=ALL.filter(p=>a[p].a>=10);if(ok.length<3)return null;
+  const s=ok.sort((x,y)=>a[x].m/a[x].a-a[y].m/a[y].a);const av=p=>a[p].m/a[p].a;return{worst:s[0],best:s[s.length-1],av,a}}
+function yesterday(){const d=new Date();d.setDate(d.getDate()-1);const k=dkey(d);let m=0,a=0;
+  for(const s of MS())if(dkey(new Date(s.date))===k)for(const p in s.shots){m+=s.shots[p];a+=10}
+  for(const g of MG())if(dkey(new Date(g.date))===k){m+=g.made;a+=g.n}
+  for(const r of MRT())if(dkey(new Date(r.d))===k){m+=r.m;a+=r.n}return{m,a}}
+const plan=(st,o)=>({kind:'plan',st,p:st[0].p,M:goalOf(st),mode:'total',...o});
+const one=(p,n,o)=>plan([{p,n}],o);
+/* Cada plantilla recibe R (sorteo) y devuelve el reto ya armado */
+const RETOS=[
+ ['Puntería',R=>{const p=R.p(),n=R.of([5,10,15]);const x=one(p,n);x.desc=`${tirosTxt(n)} desde la posición ${p}. Mínimo ${x.M} ${x.M===1?'acierto':'aciertos'}.`;return x}],
+ ['Dos en uno',R=>{const p=R.p();let q=R.p();while(q===p)q=R.p();const n=R.of([5,8,10]);const M=Math.max(1,Math.round(n*Math.min(RATE(p),RATE(q))));
+   return{...plan([{p,n},{p:q,n}]),mode:'each',M,desc:`${tirosTxt(n)} desde la ${p} y ${tirosTxt(n)} desde la ${q}. Mínimo ${M} en cada una.`}}],
+ ['Racha',R=>{const p=R.p(),need=p>10?R.i(3,4):R.i(3,6);return{kind:'streak',p,need,max:20,desc:`Acierta ${need} seguidos desde la posición ${p}. Tienes 20 intentos como máximo.`}}],
+ ['Maratón corto',R=>{const p=R.p();const st=[0,1,2,3,4].map(k=>({p:wrap(p+k),n:5}));const x=plan(st);x.desc=`5 tiros en cada posición: ${st.map(s=>s.p).join(', ')}. Meta: ${x.M} de 25 en total.`;return x}],
+ ['Tour completo',R=>{const x=plan(ALL.map(p=>({p,n:1})));x.desc=`1 tiro en cada una de las 15 posiciones, de la 1 a la 15. Meta: ${x.M} de 15.`;return x}],
+ ['Doble tour',R=>{const x=plan(ALL.map(p=>({p,n:2})));x.desc=`2 tiros en cada una de las 15 posiciones. Meta: ${x.M} de 30.`;return x}],
+ ['Escalera',R=>{const p=R.p();const st=[1,2,3,4,5].map(k=>({p:wrap(p+k-1),n:k}));const x=plan(st);x.desc=`1 tiro en la ${st[0].p}, 2 en la ${st[1].p}, 3 en la ${st[2].p}, 4 en la ${st[3].p} y 5 en la ${st[4].p}. Meta: ${x.M} de 15.`;return x}],
+ ['Primer tiro',R=>{const seq=R.shuf(ALL);return{kind:'firsts',p:seq[0],seq,need:5,max:15,desc:'Un solo tiro por posición, cada vez en una distinta. Acierta 5 seguidos. Tienes 15 intentos.'}}],
+ ['Mejor que ayer',R=>{const y=yesterday();const sts=n=>{const p=R.p(),st=[];for(let k=0;k*5<n;k++)st.push({p:wrap(p+3*k),n:Math.min(5,n-5*k)});return st};
+   if(!y.a){const x=plan(sts(20));x.desc=`Ayer no anotaste tiros, así que la meta sale de la dificultad: ${x.M} de 20, 5 tiros en cada posición: ${x.st.map(s=>s.p).join(', ')}.`;return x}
+   const n=Math.min(50,Math.ceil(y.a/5)*5);const M=Math.max(1,Math.min(n,Math.round(y.m*n/y.a)));const x={...plan(sts(n)),M};
+   x.desc=`Ayer acertaste ${y.m} de ${y.a}. Hoy: ${n} tiros, 5 en cada posición (${x.st.map(s=>s.p).join(', ')}). Iguala o supera ${M} aciertos.`;return x}],
+ ['Zona fría',R=>{const h=posHist(),n=R.of([10,15]);if(!h){const x=one(R.p(),n);x.desc=`Todavía no hay datos para saber tu posición más floja, así que salió la ${x.p}. ${n} tiros, meta ${x.M}.`;return x}
+   const p=h.worst,v=h.av(p);const M=Math.min(n,Math.floor(v*n)+1);return{...one(p,n),M,desc:`Tu posición más floja es la ${p} (${Math.round(v*100)}%). ${n} tiros desde ahí: supera tu promedio con ${M} o más aciertos.`}}],
+ ['Zona caliente',R=>{const h=posHist(),n=R.of([10,15]);if(!h){const x=one(R.p(),n);x.desc=`Todavía no hay datos para saber tu mejor posición, así que salió la ${x.p}. ${n} tiros, meta ${x.M}.`;return x}
+   const p=h.best,v=h.av(p);const M=Math.max(1,Math.min(n,Math.round(Math.min(v,.8)*n)));return{...one(p,n),M,desc:`Tu mejor posición es la ${p} (${Math.round(v*100)}%). ${n} tiros desde ahí, meta ${M}.`}}],
+ ['Pares',R=>{const x=plan([2,4,6,8,10,12,14].map(p=>({p,n:3})));x.desc=`3 tiros en cada posición par (2, 4, 6, 8, 10, 12 y 14). Meta: ${x.M} de 21.`;return x}],
+ ['Impares',R=>{const x=plan([1,3,5,7,9,11,13,15].map(p=>({p,n:3})));x.desc=`3 tiros en cada posición impar (1, 3, 5, 7, 9, 11, 13 y 15). Meta: ${x.M} de 24.`;return x}],
+ ['Extremos',R=>{const n=R.of([5,8,10]);const M=Math.max(1,Math.round(n*RATE(15)));return{...plan([{p:1,n},{p:15,n}]),mode:'each',M,desc:`${tirosTxt(n)} desde la 1 y ${tirosTxt(n)} desde la 15. Mínimo ${M} en cada una.`}}],
+ ['Sorpresa',R=>{const ps=R.shuf(ALL).slice(0,3);const x=plan(ps.map(p=>({p,n:5})));x.desc=`La app sorteó 3 posiciones: ${ps.join(', ')}. 5 tiros en cada una. Meta: ${x.M} de 15.`;return x}],
+ ['Vidas',R=>{const p=R.p(),r=RATE(p);const M=Math.max(2,Math.round(5*r/(1-r)));return{kind:'lives',p,lives:5,M,desc:`Desde la posición ${p} tienes 5 vidas y cada fallo resta una. Consigue ${M} aciertos antes de quedarte sin vidas.`}}],
+ ['Sube la meta',R=>{const p=R.p();const M=p<=5?3:p<=10?2:1;return{kind:'rounds',p,M,desc:`Desde la posición ${p}. Ronda 1: 3 aciertos en 5 tiros. Cada ronda que cumples, la meta sube 1 (4 en 6, 5 en 7…) hasta que falles. Pasa ${M} ${M===1?'ronda':'rondas'}.`}}],
+ ['Doble o nada',R=>{const p=R.p(),n=R.of([10,15]);const M=Math.max(2,Math.round(n*RATE(p)));return{kind:'double',p,n,M,desc:`${n} tiros desde la ${p}. Cada acierto vale 1, pero si aciertas dos seguidos el segundo vale 2. Dos fallos seguidos restan 1. Meta: ${M} puntos.`}}],
+ ['Contra reloj',R=>{const p=R.p(),n=R.of([10,15]);const x=one(p,n,{clock:120});x.desc=`${n} tiros desde la ${p} en 2 minutos. Meta: ${x.M}.`;return x}],
+ ['Ritmo',R=>{const p=R.p(),n=R.of([10,15]);const x=one(p,n,{rhythm:5});x.desc=`${n} tiros desde la ${p}, uno cada 5 segundos. La app marca el ritmo. Meta: ${x.M}.`;return x}],
+ ['Rutina perfecta',R=>{const p=R.p(),n=R.of([5,10]);const x=one(p,n,{tip:'Antes de cada tiro: respira, flexiona las rodillas y termina el movimiento con la mano arriba.'});x.desc=`${n} tiros desde la ${p} con la rutina completa: respirar, flexionar y terminar el movimiento. Meta: ${x.M}.`;return x}],
+ ['Cansado',R=>{const p=R.p(),n=R.of([5,10]);const x=one(p,n,{tip:'Haz 5 sentadillas antes de cada tiro.'});x.desc=`5 sentadillas antes de cada tiro. ${n} tiros desde la ${p}. Meta: ${x.M}.`;return x}],
+ ['Tiro y vuelta',R=>{const p=R.p(),n=R.of([5,10]);const x=one(p,n,{tip:'Después de cada tiro, corre a tocar la línea y regresa.'});x.desc=`Después de cada tiro, corre a tocar la línea y regresa. ${n} tiros desde la ${p}. Meta: ${x.M}.`;return x}],
+ ['Sin mirar',R=>{const p=R.p(),n=R.of([10,15]);const x=one(p,n,{hidden:true});x.desc=`${n} tiros desde la ${p} sin mirar el marcador. La app te muestra el resultado al final. Meta: ${x.M}.`;return x}],
+ ['Duelo',R=>{const p=R.p(),n=R.of([5,10]);return{kind:'duel',p,n,desc:`Tú contra otra persona, alternando tiros desde la ${p}. ${n} tiros cada uno. Gana quien acierte más.`}}],
+ ['Veinte aciertos',R=>{const p=R.p();const r=[0,1,2,3,4,5,6,7].reduce((s,k)=>s+RATE(wrap(p+k)),0)/8;const M=Math.min(60,Math.ceil(20/r));
+   return{kind:'twenty',p,M,max:60,desc:`Llega a 20 aciertos con la menor cantidad de tiros. Empiezas en la ${p} y cambias de posición cada 5 tiros. Meta: 20 aciertos en ${M} tiros o menos.`}}],
+ ['Remontada',R=>{const p=R.p(),n=R.of([10,15]);const x=one(p,n-3,{gift:3});x.desc=`Empiezas con 3 fallos de regalo ya contados. Logra ${x.M} aciertos de ${n} tiros desde la ${p} (te quedan ${n-3} tiros de verdad).`;x.N=n;return x}],
+ ['Cierre',R=>{const h=posHist();const p=h?h.best:R.p();return{...one(p,1),M:1,tip:'Haz este tiro al final de tu sesión.',desc:h?`Al final de la sesión, 1 tiro desde tu mejor posición, la ${p}. Hay que acertarlo.`:`Al final de la sesión, 1 tiro desde la ${p} (todavía no hay datos para saber tu mejor posición). Hay que acertarlo.`}}],
+ ['Mitad y mitad',R=>{const p=R.p(),n=R.of([10,14,20]);const q=wrap(p+7);const x=plan([{p,n:n/2},{p:q,n:n/2}]);x.desc=`${n/2} tiros desde la ${p} y ${n/2} desde la ${q}. Meta: ${x.M} de ${n} en total.`;return x}],
+ ['Comodín',R=>({kind:'pick',p:0,desc:'Tú eliges la posición. La app pone la meta según tu promedio: 10 tiros.'})]];
+function comodin(p){const a=agg(MS().map(s=>s.shots)).pos[p];const M=a.a>=10?Math.min(8,Math.round(10*a.m/a.a)+1):Math.max(1,Math.round(10*RATE(p)));
+  return{...one(p,10),M,desc:`10 tiros desde la ${p}. ${a.a>=10?`Tu promedio ahí es ${pct(a.m,a.a)}%, así que la meta es`:'Meta'} ${M}.`}}
+function buildReto(t,rng){const R={r:rng,i:(a,b)=>a+Math.floor(rng()*(b-a+1)),of:a=>a[Math.floor(rng()*a.length)],shuf:a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}};R.p=()=>R.i(1,15);
+  const x=RETOS[t-1][1](R);x.t=t;x.name=RETOS[t-1][0];return x}
+function retoHoy(){const rng=seedRng('tiro15-reto-'+today());const t=1+Math.floor(rng()*30);return buildReto(t,rng)}
+let RX=null;
+function otroReto(){const h=retoHoy().t;let t;do{t=1+Math.floor(Math.random()*30)}while(t===h||(RX&&t===RX.t));RX=buildReto(t,Math.random);RX.extra=true;return RX}
+
+/* Estado del reto a partir de los tiros anotados (así "Deshacer" es fácil) */
+function rstate(R,shots){const o={made:0,end:false,ok:false,p:R.p,line:'',score:null};const n=shots.length;
+  const mine=shots.filter(x=>!x[2]);o.made=mine.filter(x=>x[1]).length;
+  if(R.kind==='plan'){const T=R.st.reduce((s,x)=>s+x.n,0);let i=n,si=0;while(si<R.st.length&&i>=R.st[si].n){i-=R.st[si].n;si++}
+    const per=R.st.map(()=>0);let c=0;R.st.forEach((s,k)=>{for(let j=0;j<s.n;j++){if(shots[c]&&shots[c][1])per[k]++;c++}});
+    o.end=n>=T;o.ok=R.mode==='each'?per.every(v=>v>=R.M):o.made>=R.M;o.p=o.end?R.st[R.st.length-1].p:R.st[si].p;
+    const g=R.gift||0;o.line=`Tiro ${Math.min(n+1,T)+g} de ${T+g}`+(R.st.length>1&&!o.end?` · posición ${si+1} de ${R.st.length}`:'');o.per=per;o.si=si}
+  else if(R.kind==='streak'||R.kind==='firsts'){let run=0,best=0;for(const x of shots){run=x[1]?run+1:0;best=Math.max(best,run)}
+    o.ok=best>=R.need;o.end=o.ok||n>=R.max||run+(R.max-n)<R.need;o.p=R.kind==='firsts'?R.seq[Math.min(n,R.seq.length-1)]:R.p;o.run=run;o.line=`Intento ${Math.min(n+1,R.max)} de ${R.max}`;o.score=best}
+  else if(R.kind==='lives'){const lost=n-o.made;o.lives=R.lives-lost;o.end=o.lives<=0||n>=60;o.ok=o.made>=R.M;o.line=`Vidas: ${'♥'.repeat(Math.max(0,o.lives))}`}
+  else if(R.kind==='rounds'){let g=3,rm=0,rs=0,done=0,end=false;for(const x of shots){rs++;if(x[1])rm++;if(rm>=g){done++;g++;rm=0;rs=0;if(g>9){end=true;break}}else if(rm+(g+2-rs)<g){end=true;break}}
+    o.end=end;o.ok=done>=R.M;o.score=done;o.line=`Ronda ${done+1}: ${rm} de ${g} en ${g+2} tiros (llevas ${rs})`;o.rg=g}
+  else if(R.kind==='double'){let pts=0;shots.forEach((x,i)=>{const pr=shots[i-1];if(x[1])pts+=pr&&pr[1]?2:1;else if(pr&&!pr[1])pts=Math.max(0,pts-1)});
+    o.score=pts;o.end=n>=R.n;o.ok=pts>=R.M;o.line=`Tiro ${Math.min(n+1,R.n)} de ${R.n} · ${pts} ${pts===1?'punto':'puntos'}`}
+  else if(R.kind==='duel'){const riv=shots.filter(x=>x[2]).filter(x=>x[1]).length;o.riv=riv;o.end=n>=2*R.n;o.ok=o.made>riv;o.who=n%2?'Rival':'Tú';o.line=`Tiro ${Math.min(Math.floor(n/2)+1,R.n)} de ${R.n} cada uno`}
+  else if(R.kind==='twenty'){o.end=o.made>=20||n>=R.max;o.ok=o.made>=20&&n<=R.M;o.p=wrap(R.p+Math.floor(n/5));o.line=`${o.made} de 20 aciertos · ${n} ${n===1?'tiro':'tiros'}`}
+  return o}
+function scoreTxt(R,o,n){if(R.kind==='double')return `${o.score} ${o.score===1?'punto':'puntos'}`;if(R.kind==='rounds')return `${o.score} ${o.score===1?'ronda':'rondas'}`;
+  if(R.kind==='duel')return `${o.made} a ${o.riv}`;if(R.kind==='twenty')return o.made>=20?`20 en ${n} tiros`:`${o.made} de 20`;if(R.kind==='streak'||R.kind==='firsts')return `Racha de ${o.score}`;
+  return `${o.made} de ${n+(R.gift||0)}`}
+
+function startDia(R){unlock();if(R.kind==='pick'){G={type:'dia',R,shots:[],phase:'pick'};$('stage').classList.add('on');draw();return}
+  G={type:'dia',R,shots:[]};$('stage').classList.add('on');intro(()=>diaGo())}
+function diaGo(){const R=G.R;G.phase='play';const o=rstate(R,G.shots);say((R.kind==='duel'?'Empiezas tú. ':'')+'Posición '+o.p);beep(990,.25);
+  if(R.clock){G.clock=R.clock;tick(()=>{G.clock--;if(G.clock<=0){stopTimer();diaEnd()}else{if(G.clock<=5)beep(880,.08);draw()}})}
+  if(R.rhythm)diaBeat();draw()}
+function diaBeat(){G.t=G.R.rhythm;tick(()=>{G.t--;if(G.t>0){draw()}else{stopTimer();G.phase='ask';beep(440,.4);draw()}})}
+function diaMark(ok){if(!G||(G.phase!=='play'&&G.phase!=='ask'))return;const R=G.R;const before=rstate(R,G.shots);
+  G.shots.push([before.p,ok,...(R.kind==='duel'&&G.shots.length%2?[1]:[])]);const o=rstate(R,G.shots);
+  if(!R.hidden)beep(ok?1200:300,.12);else beep(700,.08);
+  if(o.end){stopTimer();diaEnd();return}
+  if(o.p!==before.p)say('Posición '+o.p);else if(R.kind==='duel')say(o.who==='Tú'?'Tu turno':'Turno del rival');
+  if(R.rhythm){G.phase='play';diaBeat()}draw()}
+function diaUndo(){if(!G||!G.shots.length||G.phase==='end')return;G.shots.pop();if(G.phase==='ask'){G.phase='play';if(G.R.rhythm)diaBeat()}draw()}
+function diaEnd(){const R=G.R,o=rstate(R,G.shots);const mine=G.shots.filter(x=>!x[2]);G.phase='end';G.res=o;try{WL&&WL.release();WL=null}catch(e){}
+  if(G.shots.length){const r={id:String(Date.now()),pid:S.prof,d:Date.now(),t:R.t,p:R.p,m:o.made,n:mine.length,ok:!!o.ok,...(R.extra?{x:1}:{}),...(o.score!==null&&R.kind!=='twenty'?{s:o.score}:{})};S.retos.push(r);store();renderHist();renderStats()}
+  if(o.ok){say('¡Reto cumplido!');beep(784,.15);setTimeout(()=>beep(1047,.4),180)}else{say('Esta vez no. ¡Otra vez!');beep(220,.6)}draw()}
+function drawDia(){const g=G,R=g.R;let h=`<div class="stop"><h2>${esc(R.name)}</h2><span>${R.extra?'Reto extra':'Reto del día'}</span><button class="ghost" data-exit>Salir</button></div>`;
+  if(g.phase==='pick'){h+=`<p class="hint" style="margin:14px 0">Elige la posición desde donde quieres tirar. Son 10 tiros y la meta sale de tu promedio.</p>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">${ALL.map(p=>`<button data-pickp="${p}" style="min-height:64px;font-size:26px;font-family:'Barlow Condensed',sans-serif;font-weight:800">${p}</button>`).join('')}</div>`;$('stage').innerHTML=h;return}
+  if(g.phase==='intro'){h+=`<div class="call" style="margin-top:6vh"><p class="hint" style="font-size:18px;margin:0 6px 20px">${esc(R.desc)}</p><div class="z">¡Prepárate!</div><div class="huge">${g.t}</div></div>`;$('stage').innerHTML=h;return}
+  const o=rstate(R,g.shots),n=g.shots.filter(x=>!x[2]).length;
+  if(g.phase==='end'){h+=`<div class="end"><h2 style="color:${o.ok?'var(--ok)':'var(--low)'}">${o.ok?'¡Reto cumplido!':'No se cumplió'}</h2><p style="font-size:30px;color:var(--ink);margin:6px 0"><b>${scoreTxt(R,o,n)}</b></p><p>${esc(R.desc)}</p></div>
+    <div class="court">${court(shotRes(g.shots.filter(x=>!x[2])),'frac',false)}</div><div class="btns"><button class="pri" data-again>Otra vez</button><button data-exit style="flex:1">Volver</button></div>`;$('stage').innerHTML=h;return}
+  let goal='';
+  if(R.kind==='plan')goal=R.hidden?`Meta: ${R.M} · el marcador está oculto`:R.mode==='each'?`Meta: ${R.M} en cada posición · ${R.st.map((s,k)=>`la ${s.p}: ${o.per[k]}`).join(' · ')}`:`Meta: ${R.M} · llevas ${o.made}${R.gift?` (y ${R.gift} fallos de regalo)`:''}`;
+  else if(R.kind==='streak'||R.kind==='firsts')goal=`Meta: ${R.need} seguidos · racha actual ${o.run}`;
+  else if(R.kind==='lives')goal=`Meta: ${R.M} · llevas ${o.made}`;
+  else if(R.kind==='rounds')goal=`Pasa ${R.M} ${R.M===1?'ronda':'rondas'} · llevas ${o.score}`;
+  else if(R.kind==='double')goal=`Meta: ${R.M} puntos`;
+  else if(R.kind==='duel')goal=`Tú ${o.made} · Rival ${o.riv}`;
+  else if(R.kind==='twenty')goal=`Meta: 20 aciertos en ${R.M} tiros o menos`;
+  h+=`<div class="rec" style="text-align:center;font-size:17px;margin:10px 0 0">${R.hidden?`Tiro ${Math.min(n+1,R.st[0].n)} de ${R.st[0].n}`:o.line}</div>
+    <div class="rec" style="text-align:center;font-size:19px;color:var(--ink);margin:4px 0 8px">${goal}</div>`;
+  if(R.clock)h+=`<div class="tnum" style="margin:0 0 6px"><span class="num">${Math.floor(g.clock/60)}:${String(g.clock%60).padStart(2,'0')}</span></div>`;
+  h+=`<div class="call"><div class="z">${R.kind==='duel'?`Tira: <b style="color:${o.who==='Tú'?'var(--acc)':'var(--ink)'}">${o.who}</b> · `:''}Posición · ${zoneOf(o.p).l}</div><div class="huge">${o.p}</div></div>`;
+  if(R.tip)h+=`<p class="hint" style="text-align:center;margin:4px 8px 8px">${esc(R.tip)}</p>`;
+  h+=`<div class="court">${court({},'frac',false,o.p)}</div>`;
+  if(R.rhythm)h+=g.phase==='ask'?`<div class="tnum"><span class="num">¡Tira!</span><br>¿Entró?</div>`:`<div class="tbar"><i style="width:${100*g.t/R.rhythm}%"></i></div><div class="tnum"><span class="num">${g.t}</span> s para el próximo tiro</div>`;
+  h+=`<div class="tally"><button class="yes" data-mk="1">Entró</button><button class="no" data-mk="0">Falló</button></div>
+    ${g.shots.length?`<div class="btns"><button class="ghost" data-undo style="flex:1">Deshacer el último tiro</button></div>`:''}`;
+  $('stage').innerHTML=h}
+function diaClick(b){if(b.hasAttribute('data-exit')){if(G.phase==='end'||G.phase==='intro'||G.phase==='pick'||!G.shots.length)exitGame();else ask('¿Salir del reto?','Los tiros de este reto no se guardan.','Salir',exitGame)}
+  else if(b.hasAttribute('data-again')){const R=G.R.t===30?{...RETOS[29][1](),t:30,name:RETOS[29][0],extra:G.R.extra}:G.R;stopTimer();G=null;startDia(R)}
+  else if(b.dataset.pickp){const R={...comodin(Number(b.dataset.pickp)),t:30,name:RETOS[29][0],extra:G.R.extra};G={type:'dia',R,shots:[]};intro(()=>diaGo())}
+  else if(b.hasAttribute('data-undo'))diaUndo();
+  else if(b.dataset.mk!==undefined)diaMark(b.dataset.mk==='1')}
+function diaStreak(){const set=new Set(MRT().filter(r=>r.ok&&!r.x).map(r=>dkey(new Date(r.d))));const d=new Date();if(!set.has(dkey(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
+function diaCard(){const H=retoHoy();const hoy=MRT().filter(r=>!r.x&&dkey(new Date(r.d))===today());const ok=hoy.some(r=>r.ok);const st=diaStreak();
+  const blk=(R,lab,act)=>`<div class="rname" style="margin-top:6px"><span class="num" style="color:var(--acc);font-size:22px">#${R.t}</span> <b style="font-size:20px">${esc(R.name)}</b>${lab?` <small style="color:var(--mute)">· ${lab}</small>`:''}</div><p style="margin:4px 0 0">${esc(R.desc)}</p>${act}`;
+  return `<div class="card mode" style="margin-top:0"><h2>Reto del día${st?`<span class="badge">Racha: ${st} ${st===1?'día':'días'}</span>`:''}</h2>
+   ${blk(H,'',`${hoy.length?`<div class="rec" style="color:${ok?'var(--ok)':'var(--mute)'}">${ok?'✓ Cumplido hoy':'Intentado hoy, todavía sin cumplir'} · ${hoy.length} ${hoy.length===1?'intento':'intentos'}</div>`:''}
+   <div class="btns"><button class="pri" data-dia="hoy">${ok?'Jugar de nuevo':'Empezar reto'}</button><button data-dia="otro" style="flex:1">Otro reto</button></div>`)}
+   ${RX?`<div style="border-top:1px solid var(--rule);margin-top:14px;padding-top:6px">${blk(RX,'reto extra',`<div class="btns"><button class="pri" data-dia="extra">Empezar reto extra</button><button class="ghost" data-dia="quitar" style="flex:1">Quitar</button></div>`)}</div>`:''}
+   <div class="rec">El reto del día es el mismo para todos los jugadores y cambia a medianoche.</div></div>`}
 
 /* ---------- Sonido, voz y pantalla ---------- */
 let AC=null,WL=null;
@@ -226,7 +372,7 @@ function finish(){const made=G.shots.filter(x=>x[1]).length;const g={id:String(D
   else{say(`Terminaste. ${made} de ${g.n}.`);beep(1047,.4)}
   draw()}
 
-function draw(){if(!G)return;const g=G;let h='';
+function draw(){if(!G)return;if(G.type==='dia'){drawDia();return}const g=G;let h='';
   const title=g.type==='reloj'?'Reto contra reloj':'Tiro bajo presión';
   const made=g.shots.filter(x=>x[1]).length;
   const info=g.type==='reloj'?`Tiro ${Math.min(g.i+1,g.list.length)} de ${g.list.length} · ${made} ${made===1?'anotado':'anotados'}`:`Meta: ${g.target} de ${g.total}`;
@@ -244,7 +390,7 @@ function draw(){if(!G)return;const g=G;let h='';
       g.phase==='ask'?`<div class="tnum"><span class="num">¡Tiempo!</span><br>¿Entró?</div>`:`<div class="tnum"><span class="num" style="color:${g.last?'var(--ok)':'var(--low)'}">${g.last?'¡Bien!':'Falló'}</span></div>`}
     h+=`<div class="tally"><button class="yes" data-mk="1" ${g.phase==='fb'?'disabled':''}>Entró</button><button class="no" data-mk="0" ${g.phase==='fb'?'disabled':''}>Falló</button></div>`}
   $('stage').innerHTML=h}
-$('stage').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.hasAttribute('data-scr-close')){closeScreen();return}if(!b||!G)return;
+$('stage').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.hasAttribute('data-scr-close')){closeScreen();return}if(!b||!G)return;if(G.type==='dia'){diaClick(b);return}
   if(b.hasAttribute('data-exit')){if(G.phase==='end'||G.phase==='intro'||!G.shots.length)exitGame();else{ask('¿Salir del reto?','Los tiros de este reto no se guardan.','Salir',exitGame)}}
   else if(b.hasAttribute('data-again')){const t=G.type;stopTimer();G=null;t==='reloj'?startReloj():startPresion()}
   else if(b.dataset.mk!==undefined){const ok=b.dataset.mk==='1';G.type==='reloj'?relojMark(ok):presionMark(ok)}});
@@ -483,7 +629,7 @@ async function openPlanilla(id){const m=S.matches.find(x=>x.id===id)||(S.match&&
 document.addEventListener('click',e=>{const b=e.target.closest('[data-planilla]');if(b){e.preventDefault();e.stopPropagation();openPlanilla(b.dataset.planilla)}},true);
 
 /* ---------- Historial y estadísticas ---------- */
-function renderHist(){const L=[...MS().map(s=>({k:'s',d:s.date,s})),...MG().map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m}))].sort((a,b)=>b.d-a.d);
+function renderHist(){const L=[...MS().map(s=>({k:'s',d:s.date,s})),...MG().map(g=>({k:'g',d:g.date,g})),...S.matches.map(m=>({k:'m',d:m.start,m})),...MRT().map(r=>({k:'r',d:r.d,r}))].sort((a,b)=>b.d-a.d);
   if(!L.length){$('hist').innerHTML=`<li class="empty" style="border:0;background:none"><div class="num">Todavía no hay sesiones</div>Cuando guardes un entrenamiento o juegues un reto, aparece aquí.</li>`;return}
   $('hist').innerHTML=L.map(x=>{
     if(x.k==='m'){const m=x.m,sc=mscore(m);const w=sc.a>sc.b,l=sc.a<sc.b;const top=Object.entries(pstat(m)).sort((a,b)=>b[1].pts-a[1].pts)[0];
@@ -492,14 +638,17 @@ function renderHist(){const L=[...MS().map(s=>({k:'s',d:s.date,s})),...MG().map(
     if(x.k==='s'){const s=x.s,a=agg([s.shots]);const v=pct(a.t.m,a.t.a);const n=Object.keys(s.shots).length;
       return `<li data-id="${s.id}"><button class="head" aria-expanded="false"><span>${s.type==='rutina'?'<b>Rutina del día</b> · ':''}${fmtDate(s.date)}</span><span class="num" style="color:${col(v)}">${v}%</span><small>${a.t.m}/${a.t.a} canastas · ${n} ${n===1?'posición':'posiciones'} · ${ZONES.map((Z,i)=>Z.n+' '+(a.z[i].a?pct(a.z[i].m,a.z[i].a)+'%':'–')).join(' · ')}</small></button>
       <div class="body"><div class="court">${court(Object.fromEntries(Object.entries(s.shots).map(([k,m])=>[k,{m,a:10}])),'frac',false)}</div><div class="btns"><button class="ghost del">Borrar</button></div></div></li>`}
+    if(x.k==='r'){const r=x.r,nm=RETOS[r.t-1][0];const big=r.s!==undefined&&(r.t===17||r.t===18)?r.s+(r.t===17?(r.s===1?' ronda':' rondas'):' pts'):r.m+'/'+r.n;
+      return `<li data-id="${esc(r.id)}"><button class="head" aria-expanded="false"><span><b>${r.x?'Reto extra':'Reto del día'}</b> · ${esc(nm)} · ${fmtDate(r.d)}</span><span class="num" style="color:${r.ok?'var(--ok)':'var(--low)'}">${big}</span><small>${r.ok?'✓ Cumplido':'No cumplido'} · reto #${r.t}${r.p?' · posición '+r.p:''}</small></button>
+      <div class="body"><div class="btns"><button class="ghost del">Borrar</button></div></div></li>`}
     const g=x.g,v=pct(g.made,g.n);
     const big=g.type==='presion'?`<span class="num" style="color:${g.win?'var(--ok)':'var(--low)'}">${g.win?'Ganó':'Perdió'}</span>`:`<span class="num" style="color:${col(v)}">${g.made}/${g.n}</span>`;
     const sub=g.type==='presion'?`Meta ${g.target} de ${g.total} · anotó ${g.made} en ${g.n} ${g.n===1?'tiro':'tiros'}${g.secs?' · reloj '+g.secs+' s':''}`:`${v}% · ${g.secs} s por tiro`;
     return `<li data-id="${g.id}"><button class="head" aria-expanded="false"><span><b>${g.type==='presion'?'Tiro bajo presión':'Reto contra reloj'}</b> · ${fmtDate(g.date)}</span>${big}<small>${sub}</small></button>
       <div class="body"><div class="court">${court(shotRes(g.shots),'frac',false)}</div><div class="btns"><button class="ghost del">Borrar</button></div></div></li>`}).join('')}
 
-function renderStats(){const L=MS(),GM=MG();
-  if(!L.length&&!GM.length&&!S.matches.length&&S.profiles.length<2){$('stats').innerHTML=`<div class="empty"><div class="num">Sin datos todavía</div>Guarda tu primera sesión para ver tus porcentajes.</div>`;return}
+function renderStats(){const L=MS(),GM=MG(),RT=MRT(),RO=S.retoOld[S.prof]||{};
+  if(!L.length&&!GM.length&&!RT.length&&!Object.keys(RO).length&&!S.matches.length&&S.profiles.length<2){$('stats').innerHTML=`<div class="empty"><div class="num">Sin datos todavía</div>Guarda tu primera sesión para ver tus porcentajes.</div>`;return}
   let h='';
   if(L.length){const a=agg(L.map(s=>s.shots));const res=a.pos;
     const ranked=ALL.filter(p=>res[p].a).sort((x,y)=>pct(res[y].m,res[y].a)-pct(res[x].m,res[x].a));
@@ -518,7 +667,12 @@ function renderStats(){const L=MS(),GM=MG();
     h+=`<div class="card"><h2 style="font-size:24px">Retos</h2><div class="kv">
     ${rel.length?`<span>Contra reloj: retos jugados</span><b>${rel.length}</b><span>Contra reloj: acierto</span><b>${pct(rm,rn)}% · ${rm}/${rn}</b>`:''}
     ${pre.length?`<span>Bajo presión: partidos</span><b>${pre.length}</b><span>Bajo presión: ganados</span><b>${pre.filter(g=>g.win).length} (${pct(pre.filter(g=>g.win).length,pre.length)}%)</b>`:''}</div></div>`}
-  h=`<h2 style="font-size:28px;margin:${S.matches.length?22:6}px 4px 8px">Tiros de práctica</h2>${profBar('¿De quién?')}`+(L.length||GM.length?h:`<p class="hint">${esc(profName(curProf()))} todavía no tiene tiros guardados.</p>`);
+  {let c=RT.length,ok=RT.filter(r=>r.ok).length,m=RT.reduce((s,r)=>s+r.m,0),n=RT.reduce((s,r)=>s+r.n,0);const pos={};
+   for(const r of RT)if(r.p){const a=pos[r.p]=pos[r.p]||[0,0];a[0]+=r.m;a[1]+=r.n}
+   for(const k in RO){const v=RO[k];c+=v[2];ok+=v[3];m+=v[0];n+=v[1];if(Number(k)){const a=pos[k]=pos[k]||[0,0];a[0]+=v[0];a[1]+=v[1]}}
+   if(c){const st=diaStreak();h+=`<div class="card"><h2 style="font-size:24px">Reto del día</h2><div class="kv"><span>Retos jugados</span><b>${c}</b><span>Cumplidos</span><b>${ok} (${pct(ok,c)}%)</b><span>Aciertos en retos</span><b>${pct(m,n)}% · ${m}/${n}</b>${st?`<span>Racha de retos del día</span><b>${st} ${st===1?'día':'días'}</b>`:''}</div>
+     ${Object.keys(pos).length?`<div class="court" style="margin-top:10px">${court(Object.fromEntries(Object.entries(pos).map(([k,a])=>[k,{m:a[0],a:a[1]}])),'pct',false)}</div><p class="hint" style="margin:4px 0 0">Acierto por la posición principal de cada reto.</p>`:''}</div>`}}
+  h=`<h2 style="font-size:28px;margin:${S.matches.length?22:6}px 4px 8px">Tiros de práctica</h2>${profBar('¿De quién?')}`+(L.length||GM.length||RT.length||Object.keys(RO).length?h:`<p class="hint">${esc(profName(curProf()))} todavía no tiene tiros guardados.</p>`);
   if(S.matches.length)h=matchStats()+h;
   $('stats').innerHTML=h}
 
@@ -565,16 +719,16 @@ $('reset').onclick=()=>ask('¿Empezar de nuevo?','Se borran los tiros de esta se
 
 $('hist').addEventListener('click',e=>{const sb=e.target.closest('button[data-share]');if(sb){shareMatch(sb.dataset.share);return}const li=e.target.closest('li[data-id]');if(!li)return;
   if(e.target.closest('.head')){li.classList.toggle('open');li.querySelector('.head').setAttribute('aria-expanded',li.classList.contains('open'))}
-  else if(e.target.closest('.del'))ask('¿Borrar?','No se puede deshacer.','Borrar',()=>{const id=li.dataset.id;S.sessions=S.sessions.filter(s=>s.id!==id);S.games=S.games.filter(g=>g.id!==id);S.matches=S.matches.filter(m=>m.id!==id);store();render();toast('Borrado')})});
+  else if(e.target.closest('.del'))ask('¿Borrar?','No se puede deshacer.','Borrar',()=>{const id=li.dataset.id;S.sessions=S.sessions.filter(s=>s.id!==id);S.games=S.games.filter(g=>g.id!==id);S.matches=S.matches.filter(m=>m.id!==id);S.retos=S.retos.filter(r=>r.id!==id);store();render();toast('Borrado')})});
 
 $('exp').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Datos copiados')}catch(e){$('impBox').hidden=false;$('impTxt').value=t;$('impTxt').select();toast('Copia el texto de abajo')}};
 $('clr').addEventListener('click',e=>{const b=e.target.closest('button[data-clr]');if(!b)return;const k=b.dataset.clr;
-  const nm=S.matches.length,nt=MS().length+MG().length;
+  const nm=S.matches.length,nt=MS().length+MG().length+MRT().length;
   const what=k==='m'?`${nm} ${nm===1?'partido':'partidos'}`:k==='t'?`${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'} de ${esc(profName(curProf()))}, su racha y su rutina de hoy`:`${nm} ${nm===1?'partido':'partidos'} y ${nt} ${nt===1?'entrenamiento o reto':'entrenamientos y retos'} de ${esc(profName(curProf()))}`;
   if((k==='m'&&!nm)||(k==='t'&&!nt&&!S.days.length)||(k==='all'&&!nm&&!nt&&!S.days.length)){toast('No hay nada que borrar');return}
   ask('¿Borrar historial?',`Se van a borrar ${what}. Los equipos y jugadores se mantienen. Esto no se puede deshacer: si quieres guardar algo, antes toca "Copiar mis datos".`,'Borrar',()=>{
     if(k!=='t'){S.matches=[];MV.done=null}
-    if(k!=='m'){S.sessions=S.sessions.filter(x=>x.pid!==S.prof);S.games=S.games.filter(x=>x.pid!==S.prof);S.days=[];S.rutina=null}
+    if(k!=='m'){S.sessions=S.sessions.filter(x=>x.pid!==S.prof);S.games=S.games.filter(x=>x.pid!==S.prof);S.retos=S.retos.filter(x=>x.pid!==S.prof);delete S.retoOld[S.prof];S.days=[];S.rutina=null}
     store();render();toast('Historial borrado')})});
 $('impShow').onclick=()=>{$('impBox').hidden=!$('impBox').hidden};
 $('imp').onclick=()=>{let d;try{d=clean(JSON.parse($('impTxt').value))}catch(e){toast('Ese texto no es una copia válida');return}
